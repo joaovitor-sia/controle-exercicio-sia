@@ -9,6 +9,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.1.0] - 2026-12-17
+
+Organização do projeto e da documentação. Nada muda para quem usa o site.
+
 ### Organização do código
 - O `app.py` (cerca de 1.500 linhas) foi dividido no pacote `controle/`: configuração, banco, regras do checklist, segurança, formatos e rotas por assunto. `passos.py` virou `controle/checklists.py`, e `backup.py`, `templates/` e `static/` foram para dentro do pacote.
 - O comportamento não mudou: as páginas geradas antes e depois são idênticas (conferido com dados de demonstração e numa cópia dos dados reais), e todos os testes passam.
@@ -55,5 +59,6 @@ Primeira versão publicada no GitHub.
 - Testes automáticos (`tests/`, pytest), rodados no GitHub Actions a cada envio.
 - Manual do usuário em `docs/`, com gerador do PDF em `scripts/gerar_manual_pdf.py`.
 
-[Não lançado]: https://github.com/joaovitor-sia/controle-exercicio-sia/compare/v1.0.0...HEAD
+[Não lançado]: https://github.com/joaovitor-sia/controle-exercicio-sia/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/joaovitor-sia/controle-exercicio-sia/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/joaovitor-sia/controle-exercicio-sia/releases/tag/v1.0.0
