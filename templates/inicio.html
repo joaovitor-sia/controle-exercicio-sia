@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% block titulo %}Municípios{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <h1>Controles por município e exercício</h1>
+  <button type="button" class="pequeno" onclick="abrirNovoControle()" title="Criar o checklist de um município e exercício">+ Novo controle</button>
+</div>
+
+<dialog id="dlg-novo" class="popup">
+  <form method="post" action="{{ url_for('novo_processo') }}" id="form-novo">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <h3>Novo controle</h3>
+    <p class="dica">Procurando um controle que já existe? Use o filtro da tela inicial. Aqui você <strong>cria</strong> o checklist completo (Pré-Abertura, Abertura e Fechamento) de um município e exercício.</p>
+    <label><span>Município <span class="obrigatorio">*</span></span>
+      <input name="municipio" list="lista-municipios" required maxlength="100" autocomplete="off" placeholder="Escolha da lista ou digite um novo">
+      <datalist id="lista-municipios">
+        {% for m in municipios %}<option value="{{ m.nome }}">{% endfor %}
+      </datalist>
+    </label>
+    <label><span>Exercício <span class="obrigatorio">*</span></span>
+      <input name="exercicio" type="number" min="2000" max="2100" value="{{ ano_atual }}" required>
+    </label>
+    <fieldset class="escolha-sistema">
+      <legend>Sistema do município <span class="obrigatorio">*</span></legend>
+      {% for s in sistemas %}
+      <label class="opcao-sistema"><input type="radio" name="sistema" value="{{ s }}" required> {{ s }}</label>
+      {% endfor %}
+      <p class="dica" id="novo-sistema-dica"></p>
+    </fieldset>
+    <div id="novo-aviso" class="novo-aviso" hidden></div>
+    <div class="popup-botoes">
+      <button type="button" onclick="document.getElementById('dlg-novo').close()">Cancelar</button>
+      <button class="primario" id="novo-criar">Criar controle</button>
+    </div>
+  </form>
+</dialog>
+
+<div>
+  <form class="cartao" method="get" id="form-filtro">
+    <h2>Filtrar</h2>
+    <div class="linha">
+      <label class="cresce">Município
+        <input name="municipio" id="filtro-municipio" value="{{ filtro_mun }}" autocomplete="off"
+               placeholder="Digite para filtrar…">
+      </label>
+      <label>Exercício
+        <select name="exercicio" onchange="this.form.submit()">
+          <option value="">Todos</option>
+          {% for a in anos %}<option {% if filtro_ano == a|string %}selected{% endif %}>{{ a }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Sistema
+        <select id="filtro-sistema" name="sistema">
+          <option value="">Todos</option>
+          {% for s in sistemas %}<option>{{ s }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Situação
+        <select id="filtro-situacao" name="situacao">
+          <option value="">Todas</option>
+          {% for s in ["Não iniciado", "Em Pré-Abertura", "Em Abertura", "Em Fechamento", "Concluído"] %}<option>{{ s }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <p class="dica" id="contagem-controles"></p>
+  </form>
+</div>
+
+{% if processos %}
+<table class="tabela ordenavel" id="tabela-controles">
+  <thead>
+    <tr>
+      <th data-tipo="texto">Município</th>
+      <th data-tipo="numero">Exercício</th>
+      <th data-tipo="texto">Sistema</th>
+      <th data-tipo="numero">Situação</th>
+      <th data-tipo="numero">Pré-Abertura</th>
+      <th data-tipo="numero">Abertura</th>
+      <th data-tipo="numero">Fechamento</th>
+      <th data-tipo="numero">Total</th>
+      <th data-tipo="texto">Última movimentação</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for p in processos %}
+    {% set pct = (100 * p.feitos / p.total)|round|int if p.total else 0 %}
+    <tr onclick="location.href='{{ url_for('processo', pid=p.id) }}'" class="clicavel"
+        data-municipio="{{ p.municipio }}" data-situacao="{{ p.situacao }}" data-sistema="{{ p.sistema }}">
+      <td data-valor="{{ p.municipio }}"><a href="{{ url_for('processo', pid=p.id) }}">{{ p.municipio }}</a>
+        {% if saldo_pendente(p) %}<span class="tag alerta" title="Diferença no saldo da Dívida Ativa sem justificativa">⚠ saldo DA</span>{% endif %}
+        {% if p.cliente %}<div class="dica">{{ p.cliente }}</div>{% endif %}</td>
+      <td data-valor="{{ p.exercicio }}">{{ p.exercicio }}</td>
+      <td data-valor="{{ p.sistema }}"><span class="{{ ['tag-sistema', 'sia8' if p.sistema == 'SIA 8']|select|join(' ') }}">{{ p.sistema }}</span></td>
+      <td data-valor="{{ p.ordem_situacao }}.{{ '%03d'|format(pct) }}"><span class="situacao-controle {{ p.classe_situacao }}">{{ p.situacao }}</span></td>
+      <td data-valor="{{ (p.feitos_pre / p.tot_pre) if p.tot_pre else -1 }}">{% if p.tot_pre %}{{ p.feitos_pre }}/{{ p.tot_pre }}{% else %}—{% endif %}</td>
+      <td data-valor="{{ (p.feitos_ab / p.tot_ab) if p.tot_ab else -1 }}">{{ p.feitos_ab }}/{{ p.tot_ab }}</td>
+      <td data-valor="{{ (p.feitos_fe / p.tot_fe) if p.tot_fe else -1 }}">{{ p.feitos_fe }}/{{ p.tot_fe }}</td>
+      <td data-valor="{{ pct }}">
+        <div class="barra"><div style="width: {{ pct }}%"></div></div>
+        <span class="pct">{{ pct }}%</span>
+      </td>
+      <td data-valor="{{ p.ultima or '' }}">{{ p.ultima|databr }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="vazio" id="nenhum-filtro" hidden>Nenhum controle com esse filtro.</p>
+{% else %}
+<p class="vazio">Nenhum controle {% if filtro_ano or filtro_mun %}com esse filtro{% else %}criado ainda. Use "Novo controle" acima{% endif %}.</p>
+{% endif %}
+
+<script>
+// ---- janela "Novo controle": avisa quando o município já tem controles, e trava se o mesmo ano já existe
+const EXISTENTES = {{ existentes|tojson }};
+const URL_CONTROLE = id => '{{ url_for("processo", pid=0) }}'.replace(/0$/, id);
+const semAcento = t => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+function abrirNovoControle() {
+  const f = document.getElementById('form-novo');
+  f.reset();
+  // aproveita o que já foi digitado no filtro
+  f.municipio.value = document.getElementById('filtro-municipio').value.trim();
+  conferirNovo();
+  document.getElementById('dlg-novo').showModal();
+  f.municipio.focus();
+}
+function conferirNovo() {
+  const f = document.getElementById('form-novo');
+  const nome = semAcento(f.municipio.value), ano = Number(f.exercicio.value);
+  const aviso = document.getElementById('novo-aviso'), criar = document.getElementById('novo-criar');
+  const doMunicipio = nome ? EXISTENTES.filter(c => semAcento(c.municipio) === nome) : [];
+  const mesmoAno = doMunicipio.find(c => c.exercicio === ano);
+  aviso.innerHTML = '';
+  aviso.className = 'novo-aviso';
+  criar.disabled = false;
+  // lembra (sem escolher por você) o sistema do controle mais recente do município
+  document.getElementById('novo-sistema-dica').textContent = doMunicipio.length
+    ? 'Último controle de ' + doMunicipio[0].municipio + ' (' + doMunicipio[0].exercicio + '): ' + doMunicipio[0].sistema + '.'
+    : '';
+  const mostrar = (texto, links, aoClicar) => {
+    aviso.hidden = false;
+    const p = document.createElement('p');
+    p.textContent = texto;
+    aviso.appendChild(p);
+    const lista = document.createElement('div');
+    lista.className = 'novo-links';
+    links.forEach(([rotulo, href, valor]) => {
+      const a = document.createElement('a');
+      a.textContent = rotulo;
+      a.href = href || '#';
+      if (aoClicar) a.addEventListener('click', e => { e.preventDefault(); aoClicar(valor); });
+      lista.appendChild(a);
+    });
+    aviso.appendChild(lista);
+  };
+  if (mesmoAno) {
+    aviso.classList.add('bloqueio');
+    criar.disabled = true;
+    return mostrar(mesmoAno.municipio + ' já tem controle para ' + ano + '. Abra o existente em vez de criar outro:',
+                   [['Abrir ' + mesmoAno.municipio + ' ' + mesmoAno.exercicio + ' (' + mesmoAno.sistema + ') ▸', URL_CONTROLE(mesmoAno.id)]]);
+  }
+  if (doMunicipio.length) {
+    return mostrar(doMunicipio[0].municipio + ' já tem controle em outro(s) exercício(s). Confira se não é um destes:',
+                   doMunicipio.map(c => ['Abrir ' + c.municipio + ' ' + c.exercicio + ' (' + c.sistema + ') ▸', URL_CONTROLE(c.id)]));
+  }
+  // Nome novo: sugere municípios parecidos (evita "Bastoss" ao lado de "Bastos").
+  const nomes = [...new Set(EXISTENTES.map(c => c.municipio))];
+  const parecidos = nome.length >= 3 ? nomes.filter(n => {
+    const s = semAcento(n);
+    return s.includes(nome) || nome.includes(s) || s.slice(0, 4) === nome.slice(0, 4);
+  }).slice(0, 5) : [];
+  if (parecidos.length) {
+    return mostrar('Município novo no site. Você quis dizer:',
+                   parecidos.map(n => [n, null, n]),
+                   n => { f.municipio.value = n; conferirNovo(); });
+  }
+  aviso.hidden = true;
+}
+document.getElementById('form-novo').municipio.addEventListener('input', conferirNovo);
+document.getElementById('form-novo').exercicio.addEventListener('input', conferirNovo);
+
+(function () {
+  const tabela = document.getElementById('tabela-controles');
+  const campo = document.getElementById('filtro-municipio');
+  const sit = document.getElementById('filtro-situacao');
+  const sis = document.getElementById('filtro-sistema');
+  const contagem = document.getElementById('contagem-controles');
+  // Sem acento e sem maiúsculas: "sao" encontra "São".
+  const simples = t => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+  // ---- filtro instantâneo (município e situação), sem recarregar a página
+  campo.form.addEventListener('submit', e => e.preventDefault());
+  function filtrar() {
+    if (!tabela) return;
+    const texto = simples(campo.value), situacao = sit.value, sistema = sis.value;
+    let visiveis = 0;
+    const linhas = tabela.tBodies[0].rows;
+    for (const tr of linhas) {
+      const mostra = simples(tr.dataset.municipio).includes(texto) && (!situacao || tr.dataset.situacao === situacao)
+                     && (!sistema || tr.dataset.sistema === sistema);
+      tr.hidden = !mostra;
+      if (mostra) visiveis++;
+    }
+    document.getElementById('nenhum-filtro').hidden = visiveis > 0;
+    contagem.textContent = visiveis === linhas.length ? linhas.length + ' controle(s)'
+                                                      : visiveis + ' de ' + linhas.length + ' controle(s)';
+    // guarda o filtro no endereço, para o F5 e o "Voltar" manterem
+    const url = new URL(location.href);
+    texto ? url.searchParams.set('municipio', campo.value.trim()) : url.searchParams.delete('municipio');
+    situacao ? url.searchParams.set('situacao', situacao) : url.searchParams.delete('situacao');
+    sistema ? url.searchParams.set('sistema', sistema) : url.searchParams.delete('sistema');
+    history.replaceState(null, '', url);
+  }
+  sit.value = new URL(location.href).searchParams.get('situacao') || '';
+  sis.value = new URL(location.href).searchParams.get('sistema') || '';
+  sis.addEventListener('change', filtrar);
+  campo.addEventListener('input', filtrar);
+  campo.addEventListener('keydown', e => { if (e.key === 'Escape') { campo.value = ''; filtrar(); } });
+  sit.addEventListener('change', filtrar);
+  filtrar();
+
+  // ---- ordenação ao clicar no título da coluna (clicar de novo inverte)
+  if (!tabela) return;
+  const cabecalhos = [...tabela.tHead.rows[0].cells];
+  function ordenar(i, crescente) {
+    const tipo = cabecalhos[i].dataset.tipo;
+    const valor = tr => tr.cells[i].dataset.valor;
+    const linhas = [...tabela.tBodies[0].rows];
+    linhas.sort((a, b) => {
+      let r = tipo === 'numero' ? Number(valor(a)) - Number(valor(b))
+                                : valor(a).localeCompare(valor(b), 'pt-BR', {sensitivity: 'base'});
+      return crescente ? r : -r;
+    });
+    linhas.forEach(tr => tabela.tBodies[0].appendChild(tr));
+    cabecalhos.forEach((th, j) => {
+      th.classList.toggle('ordem-cresc', j === i && crescente);
+      th.classList.toggle('ordem-decr', j === i && !crescente);
+      th.setAttribute('aria-sort', j === i ? (crescente ? 'ascending' : 'descending') : 'none');
+    });
+    try { sessionStorage.setItem('ordemControles2', JSON.stringify([i, crescente])); } catch (e) {}
+  }
+  cabecalhos.forEach((th, i) => {
+    th.tabIndex = 0;
+    th.title = 'Clique para ordenar';
+    const clicar = () => ordenar(i, !th.classList.contains('ordem-cresc'));
+    th.addEventListener('click', clicar);
+    th.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clicar(); } });
+  });
+  try {
+    const salvo = JSON.parse(sessionStorage.getItem('ordemControles2'));
+    if (salvo && cabecalhos[salvo[0]]) ordenar(salvo[0], salvo[1]);
+  } catch (e) {}
+})();
+</script>
+{% endblock %}

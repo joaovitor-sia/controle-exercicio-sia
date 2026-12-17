@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block titulo %}Backup{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><h1>Backup</h1></div>
+
+<div class="cartao">
+  <h2>Backup automático</h2>
+  <p>Enquanto o app estiver rodando, ele gera <strong>um backup por dia</strong> (banco, anexos e chave das sessões)
+     e guarda os dos últimos <strong>{{ dias }} dias</strong>.</p>
+  <p class="dica">Pasta dos backups: <code>{{ destino }}</code><br>
+     Para trocar a pasta (de preferência outro disco ou uma pasta de rede) ou os dias guardados,
+     altere <code>CONTROLE_BACKUP</code> e <code>CONTROLE_BACKUP_DIAS</code> no <code>iniciar.bat</code>.</p>
+
+  {% if ultimo_erro %}
+  <div class="aviso erro">Último backup automático falhou em {{ ultimo_erro[0].strftime('%d/%m/%Y %H:%M') }}:
+    {{ ultimo_erro[1] }}. O app tenta de novo a cada 30 minutos.</div>
+  {% elif tem_hoje %}
+  <div class="aviso ok">O backup de hoje já foi feito.</div>
+  {% else %}
+  <div class="aviso">Ainda não há backup de hoje. Ele é feito em até 30 minutos com o app rodando, ou clique abaixo.</div>
+  {% endif %}
+
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="primario">Fazer backup agora</button>
+  </form>
+</div>
+
+{% if backups %}
+<table class="tabela">
+  <thead><tr><th>Backup</th><th>Data</th><th>Tamanho</th><th></th></tr></thead>
+  <tbody>
+  {% for nome, tam, data in backups %}
+    <tr>
+      <td>{{ nome }}</td>
+      <td class="nowrap">{{ data.strftime('%d/%m/%Y %H:%M') }}</td>
+      <td class="nowrap">{{ tam|tamanho }}</td>
+      <td><a href="{{ url_for('baixar_backup', nome=nome) }}">baixar</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="vazio">Nenhum backup gerado ainda.</p>
+{% endif %}
+
+<div class="cartao">
+  <h2>Como restaurar</h2>
+  <ol>
+    <li>Pare o app (feche a janela do <code>iniciar.bat</code>).</li>
+    <li>Renomeie a pasta <code>dados</code> atual para guardá-la (ex.: <code>dados-antigo</code>).</li>
+    <li>Extraia a pasta <code>dados</code> do backup escolhido no lugar dela.</li>
+    <li>Inicie o app de novo.</li>
+  </ol>
+</div>
+{% endblock %}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#1f5fae"/>
+  <rect x="4" y="46" width="56" height="5" rx="2.5" fill="#7fb2ee"/>
+  <text x="32" y="39" text-anchor="middle" textLength="54" lengthAdjust="spacingAndGlyphs"
+        font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="30" font-weight="800" fill="#ffffff">SIA</text>
+</svg>

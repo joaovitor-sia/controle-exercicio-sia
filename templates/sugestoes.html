@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block titulo %}Sugestões{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div>
+    <h1>Sugestões de melhoria</h1>
+    <p class="dica">Viu algo que pode melhorar no site? Descreva aqui. Pode colar prints da tela com Ctrl+V.</p>
+  </div>
+</div>
+
+<form class="cartao nova-sugestao" method="post" enctype="multipart/form-data" id="form-sugestao">
+  <h2>Nova sugestão</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label><span>Título <span class="obrigatorio">*</span></span>
+    <input name="titulo" required maxlength="150" value="{{ form.get('titulo', '') }}"
+           placeholder="Ex.: Filtro por responsável na tela inicial">
+  </label>
+  <label><span>Descrição <span class="obrigatorio">*</span></span>
+    <textarea name="texto" rows="5" required maxlength="5000"
+      placeholder="O que poderia ser melhor, onde fica no site e como ajudaria no dia a dia">{{ form.get('texto', '') }}</textarea>
+  </label>
+  <div class="imagens-envio">
+    <label class="botao" for="campo-imagens">🖼 Adicionar imagens</label>
+    <input type="file" id="campo-imagens" name="imagens" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
+    <span class="dica">Ou cole um print (Ctrl+V) na descrição. Até {{ max_imagens }} imagens, {{ max_mb_imagem }} MB cada.</span>
+  </div>
+  <div class="previas" id="previas"></div>
+  <div class="linha fim"><button class="primario">Enviar sugestão</button></div>
+</form>
+
+<nav class="filtro-situacao">
+  <a href="{{ url_for('sugestoes') }}" class="{% if not filtro %}ativo{% endif %}">Todas ({{ contagem.values()|sum }})</a>
+  {% for st in situacoes %}
+  <a href="{{ url_for('sugestoes', situacao=st) }}" class="{% if filtro == st %}ativo{% endif %}">{{ st }} ({{ contagem.get(st, 0) }})</a>
+  {% endfor %}
+</nav>
+
+{% for s in lista %}
+<article class="cartao sugestao" id="sugestao-{{ s.id }}">
+  <div class="sugestao-topo">
+    <h3>{{ s.titulo }}</h3>
+    <span class="situacao situacao-{{ s.situacao|lower|replace(' ', '-')|replace('á', 'a') }}">{{ s.situacao }}</span>
+  </div>
+  <p class="dica">{{ s.autor or '—' }} · {{ s.criado_em|databr }}</p>
+  <div class="sugestao-texto">{{ s.texto }}</div>
+
+  {% if imagens.get(s.id) %}
+  <div class="miniaturas">
+    {% for im in imagens[s.id] %}
+    <a href="{{ url_for('imagem_sugestao', iid=im.id) }}" target="_blank" title="{{ im.nome_original }} ({{ im.tamanho|tamanho }})">
+      <img src="{{ url_for('imagem_sugestao', iid=im.id) }}" alt="{{ im.nome_original }}" loading="lazy">
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if s.resposta %}
+  <div class="resposta">
+    <strong>Resposta</strong> <span class="dica">— {{ s.respondido_por_nome or '—' }} em {{ s.respondido_em|databr }}</span>
+    <div>{{ s.resposta }}</div>
+  </div>
+  {% endif %}
+
+  <div class="sugestao-acoes">
+    {% if usuario_atual.admin %}
+    <details>
+      <summary>Responder / mudar situação</summary>
+      <form method="post" action="{{ url_for('responder_sugestao', sid=s.id, situacao=filtro) }}" class="responder">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Situação
+          <select name="situacao">
+            {% for st in situacoes %}<option {% if st == s.situacao %}selected{% endif %}>{{ st }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Resposta para quem sugeriu
+          <textarea name="resposta" rows="2" maxlength="5000">{{ s.resposta or '' }}</textarea>
+        </label>
+        <button class="primario">Salvar</button>
+      </form>
+    </details>
+    {% endif %}
+    {% if usuario_atual.admin or (s.usuario_id == usuario_atual.id and s.situacao == 'Nova') %}
+    <form method="post" action="{{ url_for('excluir_sugestao', sid=s.id) }}" class="inline"
+          data-confirmar-titulo="Excluir sugestão" data-confirmar-botao="Excluir" data-confirmar-perigo
+          data-confirmar="{{ 'A sugestão "' ~ s.titulo ~ '" e as imagens dela serão apagadas.' }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="link perigo">excluir</button>
+    </form>
+    {% endif %}
+  </div>
+</article>
+{% else %}
+<p class="vazio">Nenhuma sugestão {% if filtro %}com a situação "{{ filtro }}"{% else %}enviada ainda. Seja o primeiro!{% endif %}</p>
+{% endfor %}
+
+<script>
+// Imagens: escolher ou colar (Ctrl+V), com prévia e botão para remover antes de enviar.
+(function () {
+  const campo = document.getElementById('campo-imagens');
+  const previas = document.getElementById('previas');
+  const form = document.getElementById('form-sugestao');
+  const MAX = {{ max_imagens }}, MAX_BYTES = {{ max_mb_imagem }} * 1024 * 1024;
+  const TIPOS = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+  let arquivos = [];
+
+  function sincronizar() {
+    const dt = new DataTransfer();
+    arquivos.forEach(f => dt.items.add(f));
+    campo.files = dt.files;
+    previas.innerHTML = '';
+    arquivos.forEach((f, i) => {
+      const caixa = document.createElement('div');
+      caixa.className = 'previa';
+      const img = document.createElement('img');
+      img.src = URL.createObjectURL(f);
+      img.alt = f.name;
+      const x = document.createElement('button');
+      x.type = 'button'; x.textContent = '×'; x.title = 'Remover';
+      x.onclick = () => { arquivos.splice(i, 1); sincronizar(); };
+      caixa.append(img, x);
+      previas.append(caixa);
+    });
+  }
+  function adicionar(lista) {
+    for (const f of lista) {
+      if (!TIPOS.includes(f.type)) { avisar('"' + f.name + '" não é uma imagem PNG, JPG, GIF ou WEBP.'); continue; }
+      if (f.size > MAX_BYTES) { avisar('"' + f.name + '" passa de {{ max_mb_imagem }} MB.'); continue; }
+      if (arquivos.length >= MAX) { avisar('No máximo ' + MAX + ' imagens por sugestão.'); break; }
+      arquivos.push(f.name && f.name !== 'image.png' ? f
+        : new File([f], 'print-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.png', {type: f.type}));
+    }
+    sincronizar();
+  }
+  campo.addEventListener('change', () => { const novos = [...campo.files]; campo.value = ''; adicionar(novos); });
+  form.addEventListener('paste', e => {
+    const imgs = [...(e.clipboardData || {}).items || []].filter(it => it.kind === 'file' && it.type.startsWith('image/'));
+    if (!imgs.length) return;
+    e.preventDefault();
+    adicionar(imgs.map(it => it.getAsFile()).filter(Boolean));
+  });
+})();
+</script>
+{% endblock %}

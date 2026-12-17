@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}Controle do Exercício{% endblock %} · SIA</title>
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topo">
+  <a class="marca" href="{{ url_for('inicio') }}">Controle do Exercício <span>SIA 7 · SIA 8</span></a>
+  {% if usuario_atual %}
+  <nav>
+    <a href="{{ url_for('inicio') }}">Municípios</a>
+    <a href="{{ url_for('sugestoes') }}">Sugestões{% if sugestoes_novas %} <span class="contador">{{ sugestoes_novas }}</span>{% endif %}</a>
+    {% if usuario_atual.admin %}<a href="{{ url_for('usuarios') }}">Usuários</a>
+    <a href="{{ url_for('tela_backup') }}">Backup</a>{% endif %}
+    <a href="{{ url_for('minha_senha') }}">Minha senha</a>
+    <span class="quem">{{ usuario_atual.nome }}</span>
+    <a href="{{ url_for('sair') }}">Sair</a>
+  </nav>
+  {% endif %}
+</header>
+<main>
+  {% block conteudo %}{% endblock %}
+</main>
+
+{# Avisos flutuantes: aparecem no canto da tela, onde quer que a página esteja rolada. #}
+<div class="toasts" id="toasts" aria-live="polite">
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}
+    <div class="toast {{ cat }}" role="{{ 'alert' if cat == 'erro' else 'status' }}">
+      <span class="toast-icone">{{ '⚠' if cat == 'erro' else '✔' }}</span><span class="toast-texto">{{ m }}</span>
+      <button type="button" class="toast-fechar" aria-label="Fechar aviso">×</button>
+    </div>
+    {% endfor %}
+  {% endwith %}
+</div>
+
+{# Janela de perguntas do site (no lugar de prompt/confirm do navegador). #}
+<dialog id="dlg-pergunta" class="popup">
+  <form method="dialog" id="form-pergunta" novalidate>
+    <h3 id="pg-titulo"></h3>
+    <p class="dica" id="pg-texto"></p>
+    <div class="pg-aviso" id="pg-aviso" hidden></div>
+    <ul class="pg-lista" id="pg-lista" hidden></ul>
+    <div class="pg-checks" id="pg-checks"></div>
+    <label id="pg-campo-label" hidden><span id="pg-rotulo"></span>
+      <textarea id="pg-campo" rows="3" maxlength="2000"></textarea>
+      <input id="pg-senha" type="password" autocomplete="new-password" hidden>
+    </label>
+    <p class="pg-erro" id="pg-erro" hidden></p>
+    <div class="popup-botoes">
+      <button type="button" id="pg-extra" class="pg-extra" hidden></button>
+      <button type="button" id="pg-cancelar">Cancelar</button>
+      <button type="submit" id="pg-ok" class="primario">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+// ---- avisos flutuantes
+function iniciarToast(t) {
+  t.querySelector('.toast-fechar').addEventListener('click', () => fecharToast(t));
+  if (!t.classList.contains('erro')) setTimeout(() => fecharToast(t), 6000);  // erros ficam até fechar
+}
+function fecharToast(t) { t.classList.add('saindo'); setTimeout(() => t.remove(), 250); }
+function avisar(texto, tipo) {
+  tipo = tipo || 'erro';
+  const t = document.createElement('div');
+  t.className = 'toast ' + tipo;
+  t.setAttribute('role', tipo === 'erro' ? 'alert' : 'status');
+  t.innerHTML = '<span class="toast-icone"></span><span class="toast-texto"></span>' +
+                '<button type="button" class="toast-fechar" aria-label="Fechar aviso">×</button>';
+  t.querySelector('.toast-icone').textContent = tipo === 'erro' ? '⚠' : '✔';
+  t.querySelector('.toast-texto').textContent = texto;
+  document.getElementById('toasts').appendChild(t);
+  iniciarToast(t);
+}
+document.querySelectorAll('#toasts .toast').forEach(iniciarToast);
+
+// ---- janela de perguntas
+// perguntar({titulo, texto, aviso, lista:[...], checks:[...], campo:{rotulo, placeholder, senha, min},
+//            botao, perigo, extra}) -> Promise: null (cancelou), {extra:true} ou {valor}
+function perguntar(o) {
+  const dlg = document.getElementById('dlg-pergunta');
+  const $ = id => document.getElementById(id);
+  $('pg-titulo').textContent = o.titulo || 'Confirmar';
+  $('pg-texto').textContent = o.texto || '';
+  $('pg-texto').hidden = !o.texto;
+  $('pg-aviso').textContent = o.aviso || '';
+  $('pg-aviso').hidden = !o.aviso;
+  const lista = $('pg-lista');
+  lista.innerHTML = '';
+  (o.lista || []).forEach(item => { const li = document.createElement('li'); li.textContent = item; lista.appendChild(li); });
+  lista.hidden = !(o.lista && o.lista.length);
+  const checks = $('pg-checks');
+  checks.innerHTML = '';
+  (o.checks || []).forEach(txt => {
+    const l = document.createElement('label');
+    l.className = 'pg-check';
+    l.innerHTML = '<input type="checkbox"> <span></span>';
+    l.querySelector('span').textContent = txt;
+    checks.appendChild(l);
+  });
+  const campo = o.campo, area = $('pg-campo'), senha = $('pg-senha');
+  $('pg-campo-label').hidden = !campo;
+  area.value = ''; senha.value = '';
+  if (campo) {
+    $('pg-rotulo').textContent = campo.rotulo || '';
+    area.hidden = !!campo.senha; senha.hidden = !campo.senha;
+    area.placeholder = campo.placeholder || '';
+  }
+  $('pg-erro').hidden = true;
+  const ok = $('pg-ok');
+  ok.textContent = o.botao || 'Confirmar';
+  ok.className = o.perigo ? 'perigo-cheio' : 'primario';
+  ok.disabled = false;
+  const extra = $('pg-extra');
+  extra.hidden = !o.extra;
+  extra.textContent = o.extra || '';
+
+  return new Promise(resolve => {
+    let fim = false;
+    const terminar = r => { if (fim) return; fim = true; limpar(); dlg.close(); resolve(r); };
+    const erro = msg => { $('pg-erro').textContent = msg; $('pg-erro').hidden = false; };
+    const aoEnviar = e => {
+      e.preventDefault();
+      if ([...checks.querySelectorAll('input')].some(c => !c.checked)) return erro('Marque as confirmações acima para continuar.');
+      let valor = true;
+      if (campo) {
+        valor = (campo.senha ? senha.value : area.value).trim();
+        if (!valor) return erro('Preencha o campo "' + (campo.rotulo || 'texto') + '".');
+        if (campo.min && valor.length < campo.min) return erro('Mínimo de ' + campo.min + ' caracteres.');
+      }
+      terminar({valor});
+    };
+    const aoCancelar = () => terminar(null);
+    const aoExtra = () => terminar({extra: true});
+    const aoEsc = e => { e.preventDefault(); terminar(null); };
+    function limpar() {
+      $('form-pergunta').removeEventListener('submit', aoEnviar);
+      $('pg-cancelar').removeEventListener('click', aoCancelar);
+      extra.removeEventListener('click', aoExtra);
+      dlg.removeEventListener('cancel', aoEsc);
+    }
+    $('form-pergunta').addEventListener('submit', aoEnviar);
+    $('pg-cancelar').addEventListener('click', aoCancelar);
+    extra.addEventListener('click', aoExtra);
+    dlg.addEventListener('cancel', aoEsc);
+    dlg.showModal();
+    const foco = campo ? (campo.senha ? senha : area) : (checks.querySelector('input') || ok);
+    foco.focus();
+  });
+}
+
+// Formulários com data-confirmar="texto" pedem confirmação na janela do site.
+document.addEventListener('submit', e => {
+  const f = e.target;
+  if (!f.dataset.confirmar || f.dataset.confirmado) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  perguntar({titulo: f.dataset.confirmarTitulo || 'Confirmar', texto: f.dataset.confirmar,
+             botao: f.dataset.confirmarBotao || 'Confirmar', perigo: 'confirmarPerigo' in f.dataset})
+    .then(r => { if (r) { f.dataset.confirmado = '1'; travarBotoes(f); f.submit(); } });
+}, true);
+
+// Evita clique duplo: depois que um formulário é enviado, os botões dele ficam travados.
+function travarBotoes(f) {
+  setTimeout(() => f.querySelectorAll('button:not([type=button]):not(:disabled)').forEach(b => {
+    b.disabled = true; b.dataset.travado = '1';
+  }), 0);
+}
+document.addEventListener('submit', e => {
+  if (!e.defaultPrevented && e.target.getAttribute('method') !== 'dialog') travarBotoes(e.target);
+});
+// Ao voltar pelo botão "Voltar" do navegador, destrava.
+window.addEventListener('pageshow', e => {
+  if (e.persisted) document.querySelectorAll('button[data-travado]').forEach(b => { b.disabled = false; delete b.dataset.travado; });
+});
+</script>
+</body>
+</html>

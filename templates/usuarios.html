@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block titulo %}Usuários{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><h1>Usuários</h1></div>
+
+<form class="cartao" method="post">
+  <h2>Novo usuário</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="acao" value="criar">
+  <div class="linha">
+    <label class="cresce">Nome <input name="nome" required></label>
+    <label>Login <input name="login" required></label>
+    <label>Senha inicial <input name="senha" type="password" minlength="6" required autocomplete="new-password"></label>
+    <label class="check-label"><input type="checkbox" name="admin"> Administrador</label>
+    <button class="primario">Criar</button>
+  </div>
+  <p class="dica">Administradores cadastram usuários e podem excluir controles e anexos de qualquer pessoa.</p>
+</form>
+
+<table class="tabela">
+  <thead><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Situação</th><th>Ações</th></tr></thead>
+  <tbody>
+  {% for u in lista %}
+  <tr class="{{ '' if u.ativo else 'inativo' }}">
+    <td>{{ u.nome }}</td>
+    <td>{{ u.login }}</td>
+    <td>{{ 'Administrador' if u.admin else 'Usuário' }}</td>
+    <td>{{ 'Ativo' if u.ativo else 'Desativado' }}</td>
+    <td class="acoes">
+      {% for acao, rotulo in ([('desativar','Desativar')] if u.ativo else [('ativar','Reativar')])
+                              + ([('tirar_admin','Tirar admin')] if u.admin else [('dar_admin','Tornar admin')]) %}
+      <form method="post" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="id" value="{{ u.id }}">
+        <input type="hidden" name="acao" value="{{ acao }}">
+        <button class="link">{{ rotulo }}</button>
+      </form>
+      {% endfor %}
+      <form method="post" class="inline" data-login="{{ u.login }}" onsubmit="pedirSenha(this); return false;">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="id" value="{{ u.id }}">
+        <input type="hidden" name="acao" value="resetar">
+        <input type="hidden" name="senha">
+        <button class="link">Redefinir senha</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="dica">Usuários não são apagados, só desativados, para o histórico continuar mostrando quem fez cada passo.</p>
+<script>
+async function pedirSenha(form) {
+  const r = await perguntar({titulo: 'Redefinir senha', texto: 'Nova senha para o usuário ' + form.dataset.login + '.',
+                             campo: {rotulo: 'Nova senha (mínimo 6 caracteres)', senha: true, min: 6},
+                             botao: 'Redefinir senha'});
+  if (!r) return;
+  form.senha.value = r.valor;
+  travarBotoes(form);
+  form.submit();
+}
+</script>
+{% endblock %}

@@ -1,0 +1,35 @@
+# ---- Dados reais: NUNCA vão para o repositório
+# banco (usuários, controles), anexos dos municípios, imagens das sugestões e a chave secreta das sessões
+dados/
+# cópias de segurança do banco e dos anexos
+backup_dados/
+backups/
+# registros do servidor
+logs/
+*.log
+
+# ---- Documentação de referência dos sistemas: fica só no servidor
+Abertura e Fechamento do Exercício SIA 7/
+Abertura do Exercício SIA 8/
+
+# ---- Bancos e chaves soltos, por precaução
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.fbk
+chave_secreta.txt
+.env
+
+# ---- Gerados no computador
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# ---- Sistema e editores
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

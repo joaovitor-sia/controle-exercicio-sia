@@ -1,0 +1,573 @@
+{% extends "base.html" %}
+{% block titulo %}{{ p.municipio }} {{ p.exercicio }}{% endblock %}
+{% block conteudo %}
+{% set pct = (100 * feitos / total)|round|int if total else 0 %}
+<div class="cabecalho">
+  <div>
+    <p class="migalha"><a href="{{ url_for('inicio') }}">Municípios</a> ›</p>
+    <h1>{{ p.municipio }} · Exercício {{ p.exercicio }} <span class="{{ ['tag-sistema', 'sia8' if p.sistema == 'SIA 8']|select|join(' ') }}">{{ p.sistema or 'SIA 7' }}</span></h1>
+    <p class="dica">Criado por {{ p.criado_por_nome or '—' }} em {{ p.criado_em|databr }}</p>
+  </div>
+  <div class="resumo">
+    <div class="barra grande"><div style="width: {{ pct }}%"></div></div>
+    <strong>{{ feitos }} de {{ total }} passos</strong>
+    <a class="botao" href="{{ url_for('historico', pid=p.id) }}">Histórico</a>
+  </div>
+</div>
+
+{% set dif = diferenca_saldo(p) %}
+{% set preenchido = p.cliente or p.excecoes or p.erros or p.saldo_anterior is not none or p.saldo_inicial is not none %}
+<details class="cartao dados-controle" id="dados-controle" {% if not preenchido or saldo_pendente(p) %}open{% endif %}>
+  <summary>
+    <strong>Dados do controle</strong>
+    <span class="resumo-dados">
+      {% if p.cliente %}Cliente: {{ p.cliente }}{% else %}<span class="dica">cliente não informado</span>{% endif %}
+      ·
+      {% if dif is none %}<span class="dica">saldo da DA não conferido</span>
+      {% elif dif|abs < 0.01 %}<span class="saldo-ok">✔ saldo da DA confere</span>
+      {% elif saldo_pendente(p) %}<span class="saldo-dif">⚠ diferença de R$ {{ dif|moeda }} sem justificativa</span>
+      {% else %}<span class="saldo-just">diferença de R$ {{ dif|moeda }} justificada</span>{% endif %}
+    </span>
+  </summary>
+  <form method="post" action="{{ url_for('salvar_dados_controle', pid=p.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="grade-dados">
+      <label>Cliente / contato
+        <input name="cliente" value="{{ p.cliente or '' }}" maxlength="2000" placeholder="Ex.: Willian (Tributos), (18) 3333-0000">
+      </label>
+      <label>Exceções do exercício
+        <textarea name="excecoes" rows="2" maxlength="2000"
+          placeholder="Ex.: usa IGPM; manteve o valor do ano anterior no Imobiliário, Mobiliário e Diversos">{{ p.excecoes or '' }}</textarea>
+      </label>
+      <label>Erros encontrados
+        <textarea name="erros" rows="2" maxlength="2000"
+          placeholder="Ex.: erro ao gravar o índice do Imobiliário">{{ p.erros or '' }}</textarea>
+      </label>
+    </div>
+
+    <fieldset class="saldo">
+      <legend>Conferência do saldo da Dívida Ativa</legend>
+      <p class="dica">O saldo inicial da Dívida Ativa deve bater com o saldo final do ano anterior.</p>
+      <div class="linha">
+        <label class="cresce">Saldo anterior (consolidação até 31/12 do ano anterior)
+          <input name="saldo_anterior" inputmode="decimal" value="{{ p.saldo_anterior|moeda }}" placeholder="965.436,18">
+        </label>
+        <label class="cresce">Saldo inicial (relatório de saldo inicial da DA)
+          <input name="saldo_inicial" inputmode="decimal" value="{{ p.saldo_inicial|moeda }}" placeholder="1.212.309,23">
+        </label>
+        <div class="diferenca">Diferença<br><strong id="saldo-diferenca">
+          {% if dif is none %}—{% else %}R$ {{ dif|moeda }}{% endif %}</strong></div>
+      </div>
+      <label id="campo-justificativa" class="{% if saldo_pendente(p) %}destaque-erro{% endif %}">Justificativa da diferença
+        <textarea name="saldo_justificativa" rows="2" maxlength="2000"
+          placeholder="Obrigatória se houver diferença. Ex.: cliente excluiu dívidas depois de gerar o 7.18.7">{{ p.saldo_justificativa or '' }}</textarea>
+      </label>
+    </fieldset>
+    <div class="linha fim"><button class="primario">Salvar dados do controle</button></div>
+  </form>
+</details>
+
+<div class="filtros-passos">
+  <label><input type="checkbox" id="so-pendentes"> Mostrar só pendentes</label>
+  <span class="legenda"><span class="tag relatorio">relatório</span> = passo que gera relatório/arquivo para anexar</span>
+</div>
+
+<div id="sentinela-barra"></div>
+<div class="barra-controle" id="barra-controle">
+  <div class="barra-info">
+    <strong>{{ p.municipio }} · {{ p.exercicio }}</strong>
+    <div class="barra mini"><div style="width: {{ pct }}%"></div></div>
+    <span class="dica">{{ feitos }} de {{ total }}</span>
+  </div>
+  <div class="barra-linha">
+    <nav class="abas" role="tablist">
+      {% for aba in abas %}
+      {% set aba_completa = not aba.anulada and aba.total and aba.feitos == aba.total %}
+      <button type="button" role="tab" class="{{ ['aba-btn', 'completa' if aba_completa]|select|join(' ') }}" id="aba-btn-{{ loop.index }}" data-aba="{{ loop.index }}"
+              aria-controls="aba-{{ loop.index }}" onclick="mostrarAba({{ loop.index }}, true)"
+              {% if aba_completa %}title="Todos os passos desta aba estão concluídos"{% endif %}>
+        {% if aba_completa %}<span class="ok-icone">✔</span>{% endif %}{{ aba.nome }}
+        {% if aba.anulada %}<span class="aba-progresso anulada">não se aplica</span>
+        {% else %}<span class="aba-progresso {% if aba.feitos == aba.total %}completa{% endif %}">{{ aba.feitos }}/{{ aba.total }}</span>{% endif %}
+      </button>
+      {% endfor %}
+    </nav>
+    <button type="button" class="primario pequeno btn-proximo" id="btn-proximo" onclick="irProximoPendente()"></button>
+  </div>
+</div>
+
+{% for aba in abas %}
+<section class="aba-painel {% if aba.anulada %}anulada{% endif %}" id="aba-{{ loop.index }}" role="tabpanel" aria-labelledby="aba-btn-{{ loop.index }}" hidden>
+{% if aba.e_agua %}
+<form method="post" action="{{ url_for('marcar_sem_agua', pid=p.id) }}" id="aba-agua"
+      class="cartao aviso-modulo {% if aba.anulada %}ligado{% endif %}"
+      data-confirmar-titulo="{{ 'Município possui ' ~ modulo_agua if aba.anulada else 'Município não possui ' ~ modulo_agua }}"
+      data-confirmar="{{ 'A aba ' ~ modulo_agua ~ ' volta a contar para o progresso e para o fechamento.' if aba.anulada
+                         else 'A aba ' ~ modulo_agua ~ ' fica anulada: deixa de contar para o progresso e para as pendências do fechamento. A marcação passa para os controles dos próximos anos do município.' }}"
+      data-confirmar-botao="{{ 'Desfazer' if aba.anulada else 'Anular a aba' }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="sem_agua" value="{{ 0 if aba.anulada else 1 }}">
+  {% if aba.anulada %}
+    <p><strong>Município não possui {{ modulo_agua }}.</strong> Esta aba está anulada: não conta para o progresso
+       nem para as pendências do fechamento. Basta concluir os outros módulos.</p>
+    <button>Desfazer: o município possui {{ modulo_agua }}</button>
+  {% else %}
+    <p>Se o município não tem serviço de {{ modulo_agua }} no {{ p.sistema or 'SIA 7' }}, marque abaixo para anular esta aba.</p>
+    <button>Município não possui {{ modulo_agua }}</button>
+  {% endif %}
+</form>
+{% endif %}
+{% for fase, da_fase in aba.secoes %}
+{% set feitos_fase = da_fase|selectattr('feito')|list|length %}
+{% set fase_completa = not aba.anulada and feitos_fase == da_fase|length %}
+<h2 class="{{ ['fase', 'completa' if fase_completa]|select|join(' ') }}">{% if fase_completa %}<span class="ok-icone">✔</span>{% endif %}{{ fase }}
+  <span class="fase-progresso">{{ feitos_fase }}/{{ da_fase|length }}{% if fase_completa %} · concluída{% endif %}</span>
+</h2>
+{% if descricoes.get(fase) %}<p class="dica fase-desc">{{ descricoes[fase] }}</p>{% endif %}
+<ol class="passos">
+{% for s in da_fase %}
+  <li id="passo-{{ s.id }}" data-ordem="{{ s.ordem }}" data-item="{{ s.item }}" class="{{ ['passo', 'feito' if s.feito, 'anulado' if s.anulado]|select|join(' ') }}">
+    <div class="passo-topo">
+      <form method="post" action="{{ url_for('marcar_passo', sid=s.id) }}" class="marcar"
+        data-titulo="{{ s.ordem }}. {% if s.modulo != 'Geral' %}[{{ s.modulo }}] {% endif %}{{ s.item }}"
+        data-feito="{{ 1 if s.feito else 0 }}"
+        data-fechar="{{ 1 if s.item in itens_fechar else 0 }}"
+        data-relatorio-sem-anexo="{{ 1 if s.gera_relatorio and not anexos.get(s.id) else 0 }}"
+        data-pendentes='{{ pendentes_fechar.get(s.id, [])|tojson }}'
+        onsubmit="return confirmarMarcacao(this)">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="confirmo" value="">
+        <input type="hidden" name="confirmo_pendentes" value="">
+        <input type="hidden" name="motivo" value="">
+        <input type="hidden" name="justificativa" value="">
+        <button class="check" {% if s.anulado %}disabled title="Não se aplica: município não possui {{ modulo_agua }}"
+                {% else %}title="{{ 'Desmarcar' if s.feito else 'Marcar como feito' }}"{% endif %}>{{ '✓' if s.feito else '' }}</button>
+      </form>
+      <div class="passo-texto">
+        <div class="passo-titulo">
+          <span class="num">{{ s.ordem }}.</span> {{ s.item }}
+          {% if s.gera_relatorio %}<span class="tag relatorio">relatório</span>{% endif %}
+          {% if anexos.get(s.id) %}<span class="tag anexos">{{ anexos[s.id]|length }} anexo{{ 's' if anexos[s.id]|length > 1 }}</span>{% endif %}
+          {% if anotacoes.get(s.id) %}<span class="tag anexos">{{ anotacoes[s.id]|length }} anotaç{{ 'ões' if anotacoes[s.id]|length > 1 else 'ão' }}</span>{% endif %}
+        </div>
+        {% if s.a_definir %}<div class="onde a-definir" title="Este caminho ainda não está na documentação do sistema">⚠ {{ s.onde }}</div>
+        {% elif s.onde and s.onde != '—' %}<div class="onde">{{ s.onde }}</div>{% endif %}
+        {% if s.observacao %}<div class="obs">{{ s.observacao }}</div>{% endif %}
+        {% if s.manual %}<div class="manual">📘 <a href="{{ s.manual.url }}" target="_blank" rel="noopener noreferrer">{{ s.manual.titulo or 'Manual deste passo' }}</a></div>{% endif %}
+        {% if s.feito %}<div class="quem-fez">✔ Feito por <strong>{{ s.feito_por_nome }}</strong> em {{ s.feito_em|databr }}</div>{% endif %}
+      </div>
+      <button class="detalhes-btn" type="button" onclick="alternar({{ s.id }})">Anexos e anotação ▾</button>
+    </div>
+
+    <div class="detalhes" id="det-{{ s.id }}" {% if not anexos.get(s.id) and not anotacoes.get(s.id) %}hidden{% endif %}>
+      <section class="bloco">
+      <div class="bloco-topo">
+        <h3>Anexos</h3>
+        <button type="button" class="primario pequeno" {% if s.anulado %}hidden{% endif %} data-url="{{ url_for('anexar', sid=s.id) }}"
+                data-titulo="{{ s.ordem }}. {% if s.modulo != 'Geral' %}[{{ s.modulo }}] {% endif %}{{ s.item }}" onclick="abrirAnexo(this)">📎 Anexar arquivo</button>
+      </div>
+      {% if anexos.get(s.id) %}
+      <ul class="anexos">
+        {% for a in anexos[s.id] %}
+        <li>
+          <a href="{{ url_for('baixar_anexo', aid=a.id) }}">{{ a.nome_original }}</a>
+          {% if a.nome_original.lower().endswith(('.pdf','.png','.jpg','.jpeg','.gif','.webp','.txt')) %}
+            · <a href="{{ url_for('baixar_anexo', aid=a.id, abrir=1) }}" target="_blank">abrir</a>{% endif %}
+          <span class="dica">{{ a.tamanho|tamanho }} · {{ a.enviado_por_nome }} em {{ a.enviado_em|databr }}</span>
+          {% if a.enviado_por == usuario_atual.id or usuario_atual.admin %}
+          <form method="post" action="{{ url_for('excluir_anexo', aid=a.id) }}" class="inline"
+                data-confirmar-titulo="Excluir anexo" data-confirmar-botao="Excluir" data-confirmar-perigo
+                data-confirmar="{{ 'O arquivo "' ~ a.nome_original ~ '" será apagado. A exclusão e a observação dele ficam registradas no histórico.' }}">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="link perigo">excluir</button>
+          </form>
+          {% endif %}
+          {% if a.observacao %}<div class="obs-anexo"><span class="rotulo">Observação do anexo:</span> {{ a.observacao }}</div>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="dica">Nenhum arquivo anexado.</p>
+      {% endif %}
+      </section>
+
+      <section class="bloco">
+      <h3>Anotações do passo</h3>
+      <p class="dica">Registros sobre o andamento do passo (ex.: onde salvou o backup, nº do ofício, o que o servidor informou). Cada anotação salva fica guardada com autor e data. Não é a observação dos anexos.</p>
+      {% if anotacoes.get(s.id) %}
+      <ul class="anotacoes">
+        {% for n in anotacoes[s.id] %}
+        <li>
+          <div class="anotacao-topo">
+            <span class="dica"><strong>{{ n.autor or '—' }}</strong> em {{ n.em|databr }}</span>
+            {% if n.usuario_id == usuario_atual.id or usuario_atual.admin %}
+            <form method="post" action="{{ url_for('excluir_anotacao', nid=n.id) }}" class="inline"
+                  data-confirmar-titulo="Excluir anotação" data-confirmar-botao="Excluir" data-confirmar-perigo
+                  data-confirmar="A anotação sai da lista do passo. O texto continua guardado no histórico.">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <button class="link perigo">excluir</button>
+            </form>
+            {% endif %}
+          </div>
+          <div class="anotacao-texto">{{ n.texto }}</div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <form method="post" action="{{ url_for('anotar_passo', sid=s.id) }}" class="anotacao">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <textarea name="anotacao" rows="2" required maxlength="2000" placeholder="Nova anotação"></textarea>
+        <button>Adicionar anotação</button>
+      </form>
+      </section>
+
+      {% if usuario_atual.admin and editar_passos %}
+      <section class="bloco">
+      <h3>Caminho e orientação do passo</h3>
+      <p class="dica">Corrige o passo no modelo do <strong>{{ sistema }}</strong>: vale para os <strong>próximos controles</strong> do {{ sistema }}.
+        Use para completar os passos "A definir". Fica registrado no histórico.</p>
+      <form method="post" action="{{ url_for('editar_modelo_passo', sid=s.id) }}" class="modelo-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Onde fica no {{ sistema }} (menu e tela)
+          <input name="onde" maxlength="300" value="{{ s.onde if s.onde and s.onde != '—' and not s.a_definir else '' }}"
+                 placeholder="{{ 'Ainda a definir. Ex.: ' if s.a_definir }}Principal → 1. Cadastros → 1.10 Setores de Vencimento">
+        </label>
+        <label>Orientação
+          <textarea name="observacao" rows="3" maxlength="2000">{{ s.observacao or '' }}</textarea>
+        </label>
+        <label class="marcar-opcao"><input type="checkbox" name="aplicar" value="1" checked>
+          Aplicar também nos controles do {{ sistema }} em andamento (só nos passos ainda não feitos)</label>
+        <button>Salvar no modelo</button>
+      </form>
+      </section>
+
+      <section class="bloco">
+      <h3>Link do manual</h3>
+      <p class="dica">Endereço (http:// ou https://) do manual ou tutorial deste passo. Vale para este passo em <strong>todos os controles do {{ sistema }}</strong>. Deixe o link vazio para remover.</p>
+      <form method="post" action="{{ url_for('definir_manual', sid=s.id) }}" class="manual-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input name="titulo" maxlength="100" placeholder="Nome (opcional). Ex.: Manual de reajuste do IPTU" value="{{ s.manual.titulo if s.manual and s.manual.titulo else '' }}">
+        <input name="url" type="url" maxlength="1000" placeholder="https://..." value="{{ s.manual.url if s.manual else '' }}">
+        <button>Salvar link</button>
+      </form>
+      </section>
+      {% endif %}
+    </div>
+  </li>
+{% endfor %}
+</ol>
+{% endfor %}
+</section>
+{% endfor %}
+
+{% set qtd_anexos = anexos.values()|map('length')|sum %}
+<div class="cartao baixar-tudo">
+  <div>
+    <strong>Anexos deste controle</strong>
+    <p class="dica">{% if qtd_anexos %}{{ qtd_anexos }} arquivo{{ 's' if qtd_anexos > 1 }}, em pastas por aba e por passo, com um índice das observações.
+      {% else %}Nenhum arquivo anexado ainda.{% endif %}</p>
+  </div>
+  {% if qtd_anexos %}
+  <a class="botao primario" href="{{ url_for('baixar_anexos_zip', pid=p.id) }}">⬇ Baixar todos os anexos (.zip)</a>
+  {% else %}
+  <button type="button" disabled>⬇ Baixar todos os anexos (.zip)</button>
+  {% endif %}
+</div>
+
+{% if usuario_atual.admin %}
+<details class="cartao renomear" id="trocar-sistema">
+  <summary>Trocar o sistema do controle ({{ sistema }})</summary>
+  {% if iniciado %}
+  <p>Este controle <strong>já foi iniciado</strong> (tem passo feito, anexo ou anotação), então o sistema não pode mais ser trocado.
+     Se o sistema estiver mesmo errado, exclua o controle abaixo e crie de novo.</p>
+  {% else %}
+  <form method="post" action="{{ url_for('trocar_sistema', pid=p.id) }}"
+        data-confirmar="O checklist de {{ p.municipio }} {{ p.exercicio }} será refeito com os passos do sistema escolhido. Os dados do controle (cliente, exceções, saldo) continuam."
+        data-confirmar-titulo="Trocar o sistema" data-confirmar-botao="Trocar o sistema">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p>Use se o controle foi criado com o sistema errado. Só é possível <strong>antes de começar</strong>: nenhum passo feito, anexo ou anotação.
+       O checklist é refeito com os passos do novo sistema. Fica registrado no histórico.</p>
+    <div class="linha">
+      <select name="sistema" required>
+        {% for s in sistemas if s != sistema %}<option>{{ s }}</option>{% endfor %}
+      </select>
+      <button>Trocar o sistema</button>
+    </div>
+  </form>
+  {% endif %}
+</details>
+
+<details class="cartao renomear">
+  <summary>Renomear o município</summary>
+  <form method="post" action="{{ url_for('renomear_municipio', mid=p.municipio_id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="pid" value="{{ p.id }}">
+    <p>Corrige o nome de <strong>{{ p.municipio }}</strong> em <strong>todos os controles</strong> do município (todos os exercícios). Fica registrado no histórico.</p>
+    <div class="linha"><input name="nome" required maxlength="100" value="{{ p.municipio }}"><button>Renomear</button></div>
+  </form>
+</details>
+
+<details class="cartao perigo-zona">
+  <summary>Excluir este controle</summary>
+  <form method="post" action="{{ url_for('excluir_processo', pid=p.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p>Apaga o checklist, os anexos e o histórico de <strong>{{ p.municipio }} {{ p.exercicio }}</strong>. Não tem volta.
+       Digite o nome do município para confirmar:</p>
+    <div class="linha"><input name="confirmacao" required><button class="perigo">Excluir</button></div>
+  </form>
+</details>
+{% endif %}
+
+<dialog id="dlg-anexo" class="popup">
+  <form method="post" enctype="multipart/form-data" id="form-anexo">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <h3>Anexar arquivo</h3>
+    <p class="dica" id="dlg-anexo-passo"></p>
+    <label><span>Arquivo(s) <span class="obrigatorio">*</span></span>
+      <input type="file" name="arquivos" multiple required>
+    </label>
+    <span class="dica">Até {{ tamanho_max }} MB por envio. Se enviar vários arquivos, todos recebem a mesma observação.
+      Por segurança, programas, scripts, atalhos e páginas web (.exe, .bat, .ps1, .js, .html, .lnk...) não são aceitos.</span>
+    <label><span>Observação do anexo <span class="obrigatorio">*</span></span>
+      <textarea name="observacao" rows="4" required maxlength="2000"
+        placeholder="O que é o documento, de onde veio, a que se refere"></textarea>
+    </label>
+    <div class="envio" id="envio" hidden>
+      <div class="barra"><div id="envio-barra"></div></div>
+      <span class="dica" id="envio-texto"></span>
+    </div>
+    <p class="pg-erro" id="envio-erro" hidden></p>
+    <div class="popup-botoes">
+      <button type="button" id="anexo-cancelar">Cancelar</button>
+      <button class="primario" id="anexo-enviar">Anexar</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+function abrirAnexo(botao) {
+  const dlg = document.getElementById('dlg-anexo');
+  const form = document.getElementById('form-anexo');
+  form.reset();
+  form.action = botao.dataset.url;
+  document.getElementById('dlg-anexo-passo').textContent = 'Passo ' + botao.dataset.titulo;
+  estadoEnvio(false);
+  document.getElementById('envio').hidden = true;
+  document.getElementById('envio-erro').hidden = true;
+  dlg.showModal();
+  form.querySelector('[name=arquivos]').focus();
+}
+
+// Envio do anexo com barra de progresso; durante o envio os campos ficam travados.
+let envioAtual = null;
+const MAX_BYTES_ENVIO = {{ tamanho_max }} * 1024 * 1024;
+function estadoEnvio(enviando) {
+  const form = document.getElementById('form-anexo');
+  form.querySelectorAll('input, textarea').forEach(c => c.readOnly = c.disabled = enviando);
+  const btn = document.getElementById('anexo-enviar');
+  btn.disabled = enviando;
+  btn.textContent = enviando ? 'Enviando…' : 'Anexar';
+  document.getElementById('anexo-cancelar').textContent = enviando ? 'Cancelar envio' : 'Cancelar';
+}
+document.getElementById('anexo-cancelar').addEventListener('click', () => {
+  if (envioAtual) { envioAtual.abort(); return; }
+  document.getElementById('dlg-anexo').close();
+});
+document.getElementById('dlg-anexo').addEventListener('cancel', e => { if (envioAtual) e.preventDefault(); });
+document.getElementById('form-anexo').addEventListener('submit', e => {
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const form = e.target;
+  const erro = document.getElementById('envio-erro');
+  const mostrarErro = msg => { erro.textContent = msg; erro.hidden = false; };
+  erro.hidden = true;
+  const arquivos = [...form.arquivos.files];
+  const total = arquivos.reduce((s, f) => s + f.size, 0);
+  if (total > MAX_BYTES_ENVIO) return mostrarErro('Os arquivos somam ' + (total / 1048576).toFixed(1) +
+                                                  ' MB. O limite é {{ tamanho_max }} MB por envio.');
+  const dados = new FormData(form);
+  const xhr = new XMLHttpRequest();
+  envioAtual = xhr;
+  const barraEnvio = document.getElementById('envio-barra'), texto = document.getElementById('envio-texto');
+  document.getElementById('envio').hidden = false;
+  barraEnvio.style.width = '0%';
+  texto.textContent = 'Enviando…';
+  estadoEnvio(true);
+  xhr.upload.onprogress = ev => {
+    if (!ev.lengthComputable) return;
+    const pct = Math.round(100 * ev.loaded / ev.total);
+    barraEnvio.style.width = pct + '%';
+    texto.textContent = pct < 100 ? 'Enviando… ' + pct + '%' : 'Gravando no servidor…';
+  };
+  const falhou = msg => { envioAtual = null; estadoEnvio(false); document.getElementById('envio').hidden = true; mostrarErro(msg); };
+  xhr.onload = () => {
+    let url = null;
+    try { url = JSON.parse(xhr.responseText).url; } catch (_) {}
+    if (xhr.status === 200 && url) {
+      const destino = new URL(url, location.href);
+      if (destino.pathname === location.pathname) { history.replaceState(null, '', destino.hash); location.reload(); }
+      else location.href = destino.href;
+      return;
+    }
+    if (xhr.status === 413) return falhou('Arquivo maior que o limite de {{ tamanho_max }} MB.');
+    if (xhr.status === 400) return falhou('Formulário expirado. Atualize a página (F5) e tente de novo.');
+    falhou('Não foi possível anexar (erro ' + xhr.status + '). Tente de novo.');
+  };
+  xhr.onerror = () => falhou('Falha de conexão com o servidor. Confira a rede e tente de novo.');
+  xhr.onabort = () => falhou('Envio cancelado. Nenhum arquivo foi anexado.');
+  xhr.open('POST', form.action);
+  xhr.setRequestHeader('X-Envio', '1');
+  xhr.send(dados);
+});
+function alternar(id) {
+  const d = document.getElementById('det-' + id);
+  d.hidden = !d.hidden;
+}
+// Conferência do saldo: calcula a diferença enquanto digita.
+(function () {
+  const form = document.querySelector('#dados-controle form');
+  if (!form) return;
+  const ler = v => {
+    let t = (v || '').replace(/R\$|\s/g, '');
+    if (!t) return null;
+    if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+    else if ((t.match(/\./g) || []).length > 1) t = t.replace(/\./g, '');
+    const n = Number(t);
+    return Number.isFinite(n) ? n : NaN;
+  };
+  const fmt = n => n.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  function atualizar() {
+    const a = ler(form.saldo_anterior.value), i = ler(form.saldo_inicial.value);
+    const saida = document.getElementById('saldo-diferenca');
+    const campo = document.getElementById('campo-justificativa');
+    saida.className = '';
+    if (a === null || i === null) { saida.textContent = '—'; campo.classList.remove('destaque-erro'); return; }
+    if (Number.isNaN(a) || Number.isNaN(i)) { saida.textContent = 'valor inválido'; saida.className = 'saldo-dif'; return; }
+    const d = Math.round((i - a) * 100) / 100;
+    saida.textContent = 'R$ ' + fmt(d);
+    const temDif = Math.abs(d) >= 0.01;
+    saida.className = temDif ? 'saldo-dif' : 'saldo-ok';
+    campo.classList.toggle('destaque-erro', temDif && !form.saldo_justificativa.value.trim());
+  }
+  ['saldo_anterior', 'saldo_inicial', 'saldo_justificativa'].forEach(n => form[n].addEventListener('input', atualizar));
+  atualizar();
+})();
+
+// Marcar/desmarcar: quando precisa perguntar algo, abre a janela do site e envia depois.
+function confirmarMarcacao(form) {
+  const d = form.dataset;
+  if (d.feito !== '1' && d.fechar !== '1' && d.relatorioSemAnexo !== '1') return true;
+  fluxoMarcacao(form);
+  return false;
+}
+async function fluxoMarcacao(form) {
+  const d = form.dataset;
+  const campo = nome => form.querySelector('[name=' + nome + ']');
+  const enviar = () => { travarBotoes(form); form.submit(); };
+
+  if (d.feito === '1') {
+    const r = await perguntar({
+      titulo: 'Desmarcar passo', texto: 'Passo ' + d.titulo,
+      aviso: d.fechar === '1' ? 'Desmarcar aqui NÃO reabre o exercício no {{ p.sistema or "SIA 7" }}: só corrige este controle.' : null,
+      campo: {rotulo: 'Motivo (fica registrado no histórico)', placeholder: 'Ex.: marquei errado, o relatório ainda não foi conferido'},
+      botao: 'Desmarcar', perigo: true});
+    if (!r) return;
+    campo('motivo').value = r.valor;
+    return enviar();
+  }
+
+  if (d.fechar === '1') {
+    const pend = JSON.parse(d.pendentes || '[]');
+    const checks = ['Confirmo que o exercício já foi fechado no {{ p.sistema or "SIA 7" }}.'];
+    if (pend.length) checks.push('Estou ciente das ' + pend.length + ' pendência(s) acima. Elas ficarão registradas no histórico.');
+    const r = await perguntar({
+      titulo: 'Fechar o exercício anterior', texto: 'Passo ' + d.titulo,
+      aviso: pend.length ? 'Ainda há ' + pend.length + ' passo(s) pendente(s) antes do fechamento:' : null,
+      lista: pend, checks, botao: 'Concluir fechamento', perigo: pend.length > 0});
+    if (!r) return;
+    campo('confirmo').value = '1';
+    if (pend.length) campo('confirmo_pendentes').value = '1';
+  }
+
+  if (d.relatorioSemAnexo === '1') {
+    const r = await perguntar({
+      titulo: 'Concluir sem o relatório?',
+      texto: 'O passo ' + d.titulo + ' gera relatório, mas ainda não tem nenhum anexo. Anexe o relatório ou justifique por que vai concluir sem ele.',
+      campo: {rotulo: 'Justificativa (fica registrada no histórico)', placeholder: 'Ex.: o município não usa gráfica'},
+      botao: 'Concluir sem anexo', extra: '📎 Anexar o relatório'});
+    if (!r) return;
+    if (r.extra) {
+      const botao = form.closest('.passo').querySelector('button[data-url]');
+      if (botao) abrirAnexo(botao);
+      return;
+    }
+    campo('justificativa').value = r.valor;
+  }
+  enviar();
+}
+const caixa = document.getElementById('so-pendentes');
+try { caixa.checked = localStorage.getItem('soPendentes') === '1'; } catch (e) {}
+function aplicarFiltro() {
+  document.querySelectorAll('.passo.feito').forEach(li => li.style.display = caixa.checked ? 'none' : '');
+  try { localStorage.setItem('soPendentes', caixa.checked ? '1' : '0'); } catch (e) {}
+}
+caixa.addEventListener('change', aplicarFiltro);
+aplicarFiltro();
+
+// Abas por módulo. Abre a aba do passo do endereço (#passo-N, depois de marcar/anexar),
+// senão a última aba usada neste controle, senão a primeira.
+const chaveAba = 'abaControle{{ p.id }}';
+function mostrarAba(n, clique) {
+  document.querySelectorAll('.aba-painel').forEach(el => el.hidden = el.id !== 'aba-' + n);
+  document.querySelectorAll('.aba-btn').forEach(b => {
+    const ativa = b.dataset.aba === String(n);
+    b.classList.toggle('ativa', ativa);
+    b.setAttribute('aria-selected', ativa);
+  });
+  try { sessionStorage.setItem(chaveAba, n); } catch (e) {}
+  // Trocando de aba com a página rolada, volta para o começo da aba.
+  if (clique && barra.classList.contains('fixa')) document.getElementById('sentinela-barra').scrollIntoView();
+}
+
+// Barra fixa: mostra município e progresso quando a página é rolada.
+const barra = document.getElementById('barra-controle');
+new IntersectionObserver(([e]) => barra.classList.toggle('fixa', !e.isIntersecting))
+  .observe(document.getElementById('sentinela-barra'));
+
+// Próximo pendente: na ordem do processo (a numeração), mesmo que esteja em outra aba.
+function pendentesEmOrdem() {
+  return [...document.querySelectorAll('.passo:not(.feito):not(.anulado)')]
+    .sort((a, b) => a.dataset.ordem - b.dataset.ordem);
+}
+(function rotuloProximo() {
+  const btn = document.getElementById('btn-proximo');
+  const prox = pendentesEmOrdem()[0];
+  if (prox) {
+    btn.textContent = 'Próximo pendente: nº ' + prox.dataset.ordem + ' ▸';
+    btn.title = prox.dataset.ordem + '. ' + prox.dataset.item;
+  } else {
+    btn.textContent = '✔ Todos os passos concluídos';
+    btn.disabled = true;
+  }
+})();
+function irProximoPendente() {
+  const li = pendentesEmOrdem()[0];
+  if (!li) return;
+  mostrarAba(li.closest('.aba-painel').id.replace('aba-', ''));
+  li.style.display = '';
+  li.scrollIntoView({block: 'start'});  // pulo direto; o destaque mostra onde parou
+  li.classList.remove('destaque');
+  void li.offsetWidth;  // reinicia a animação
+  li.classList.add('destaque');
+}
+(function abaInicial() {
+  const alvo = location.hash ? document.querySelector(location.hash) : null;
+  const painel = alvo ? alvo.closest('.aba-painel') : null;
+  let n = painel ? painel.id.replace('aba-', '') : null;
+  if (!n) { try { n = sessionStorage.getItem(chaveAba); } catch (e) {} }
+  if (!n || !document.getElementById('aba-' + n)) n = 1;
+  mostrarAba(n);
+  if (alvo) alvo.scrollIntoView();
+})();
+</script>
+{% endblock %}
