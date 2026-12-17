@@ -57,6 +57,7 @@ code { font-family: Consolas, monospace; background: #eef2f7; padding: 0 1.2mm; 
 
 def inline(t):
     t = html.escape(t, quote=False)
+    t = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", t)  # links para outros guias: no PDF fica só o texto
     t = re.sub(r"`([^`]+)`", r"<code>\1</code>", t)
     t = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", t)
     t = re.sub(r"(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?!\w)", r"<em>\1</em>", t)

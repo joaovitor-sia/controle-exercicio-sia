@@ -73,7 +73,7 @@ O site cria o checklist completo do sistema escolhido, dividido em abas e fases,
 - O que a documentação do SIA 8 ainda não cobre (Água e Esgoto, arquivos da gráfica, fechar o exercício anterior e todo o Fechamento) aparece com o aviso laranja **⚠ A definir: menu do SIA 8**. O passo continua valendo; só o caminho no sistema ainda não foi documentado.
 
 ### Completar ou corrigir um passo (administradores)
-> **No momento, este recurso está desligado** e os blocos não aparecem na tela. Ele será ligado quando houver documentação atualizada dos sistemas (veja o README, opção `CONTROLE_EDITAR_PASSOS`). O mesmo vale para o bloco **Link do manual**.
+> **No momento, este recurso está desligado** e os blocos não aparecem na tela. Ele será ligado quando houver documentação atualizada dos sistemas (veja o guia de [Administração](ADMINISTRACAO.md#alterar-os-passos), opção `CONTROLE_EDITAR_PASSOS`). O mesmo vale para o bloco **Link do manual**.
 
 Quando ligado: em qualquer passo, abra **Anexos e anotação ▾** e use o bloco **Caminho e orientação do passo**:
 1. Preencha **Onde fica no sistema** (ex.: *Principal → 1. Cadastros → 1.1 Entidade → Fechar Exercício*) e ajuste a **Orientação**, se precisar.

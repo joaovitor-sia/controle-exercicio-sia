@@ -9,6 +9,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Documentação
+- README de vitrine, com capturas de tela, tabela de guias e início rápido.
+- Guias separados em `docs/`: Instalação e configuração, Administração, e Desenvolvimento e GitHub.
+- `scripts/criar_dados_demo.py`: cria dados fictícios para demonstração e capturas de tela, sem tocar nos dados reais.
+
 ## [1.0.0] - 2026-12-17
 
 Primeira versão publicada no GitHub.
