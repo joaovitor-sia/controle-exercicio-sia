@@ -5,6 +5,8 @@ import zipfile
 
 import pytest
 
+from controle import config
+
 
 def anexar(c, sid, arquivos, obs="teste"):
     return c.post(f"/passos/{sid}/anexar", data={"csrf": "t", "observacao": obs,
@@ -50,7 +52,7 @@ def test_aceita_e_serve_com_seguranca(cu, novo_controle, passo, db):
     r.close()
 
 
-def test_zip_de_todos_os_anexos(ca, anonimo, novo_controle, passo, db, app_mod):
+def test_zip_de_todos_os_anexos(ca, anonimo, novo_controle, passo, db):
     pid = novo_controle(nome="Teste Zip", ano=2099)
     pag = ca.get(f"/processos/{pid}").get_data(as_text=True)
     assert "Nenhum arquivo anexado ainda." in pag
@@ -80,7 +82,7 @@ def test_zip_de_todos_os_anexos(ca, anonimo, novo_controle, passo, db, app_mod):
 
     # arquivo sumido do disco: o zip sai mesmo assim e o índice avisa
     a = db.execute("SELECT arquivo FROM anexos WHERE passo_id=?", (livro,)).fetchone()
-    os.remove(os.path.join(app_mod.ANEXOS_DIR, *a["arquivo"].split("/")))
+    os.remove(os.path.join(config.ANEXOS_DIR, *a["arquivo"].split("/")))
     zf = zipfile.ZipFile(io.BytesIO(ca.get(f"/processos/{pid}/anexos.zip").data))
     assert len(zf.namelist()) == 4
     assert "ARQUIVO NÃO ENCONTRADO" in zf.read("00 - Índice dos anexos.txt").decode("utf-8-sig")

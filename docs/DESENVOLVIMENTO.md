@@ -6,11 +6,25 @@
 
 ```
 controle-exercicio-sia/
-├── app.py                  o site (rotas, banco, segurança)
-├── passos.py               checklists do SIA 7 e do SIA 8
-├── backup.py               backup automático diário
-├── templates/  static/     páginas, CSS e ícone
-├── iniciar.bat             inicia o site (usado pela tarefa agendada; fica na raiz)
+├── app.py                  ponto de entrada: inicia o servidor (python app.py)
+├── iniciar.bat             roda o app.py (usado pela tarefa agendada; fica na raiz)
+├── controle/               o site
+│   ├── __init__.py             cria o app e carrega as partes abaixo
+│   ├── config.py               variáveis CONTROLE_*, pastas de dados, backup automático
+│   ├── banco.py                esquema, migrações de bancos antigos, conexão, histórico
+│   ├── regras.py               regras do checklist (criar passos, pendências, Água e Esgoto)
+│   ├── seguranca.py            login, CSRF, bloqueio de anexos e imagens perigosos
+│   ├── formatos.py             datas, moeda e tamanhos (filtros das páginas)
+│   ├── checklists.py           passos do SIA 7 e do SIA 8
+│   ├── backup.py               backup diário (.zip) e limpeza dos antigos
+│   ├── rotas/                  páginas, por assunto
+│   │   ├── acesso.py               login, sair, primeiro acesso, minha senha
+│   │   ├── controles.py            tela inicial, criar e abrir controle, dados, sistema, município
+│   │   ├── passos.py               marcar, anotações, caminho/orientação, link do manual
+│   │   ├── anexos.py               enviar, abrir, excluir, baixar tudo em .zip
+│   │   ├── usuarios.py · sugestoes.py · backups.py · erros.py
+│   ├── templates/              páginas HTML
+│   └── static/                 CSS e ícone
 ├── scripts/
 │   ├── instalar_servico.ps1    inicia sozinho com o Windows
 │   ├── remover_servico.ps1     desfaz a inicialização automática
@@ -24,6 +38,19 @@ controle-exercicio-sia/
 ```
 
 Ficam **só no servidor**, fora do Git (definido no `.gitignore`): `dados\`, `backup_dados\`, `logs\`, `.venv\` e as pastas de documentação de referência "Abertura e Fechamento do Exercício SIA 7" e "Abertura do Exercício SIA 8". Por isso, atualizar o código **nunca mexe nos dados**.
+
+### Onde mexer
+| Quero… | Arquivo |
+|---|---|
+| Mudar o nome, a ordem ou o caminho de um passo | `controle/checklists.py` |
+| Mudar o texto ou o visual de uma página | `controle/templates/` e `controle/static/style.css` |
+| Mudar o que acontece ao marcar um passo | `controle/rotas/passos.py` |
+| Mudar a tela inicial ou a criação de controles | `controle/rotas/controles.py` |
+| Aceitar ou recusar um tipo de anexo | `controle/seguranca.py` |
+| Acrescentar uma coluna no banco | `controle/banco.py` (`SCHEMA` e `COLUNAS_NOVAS`, para bancos antigos) |
+| Nova opção no `iniciar.bat` | `controle/config.py` |
+
+Depois de qualquer mudança no código, rode os testes e reinicie a tarefa agendada. Mudanças só em `templates/` ou `static/` também pedem reinício (e Ctrl+F5 de cada pessoa, no caso do CSS).
 
 ## Versões
 

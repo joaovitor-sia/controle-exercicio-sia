@@ -59,19 +59,23 @@ def main():
     os.environ["CONTROLE_DADOS"] = pasta
     os.environ["CONTROLE_BACKUP"] = os.path.join(pasta, "backups")
     sys.path.insert(0, RAIZ)
-    import app as m  # noqa: E402  (lê CONTROLE_DADOS ao carregar e cria o banco vazio)
     from werkzeug.security import generate_password_hash  # noqa: E402
 
-    con = sqlite3.connect(m.DB_PATH, isolation_level=None)
+    # Lê CONTROLE_DADOS ao carregar e cria o banco vazio.
+    from controle import app as flask_app  # noqa: E402
+    from controle.banco import agora  # noqa: E402
+    from controle.config import DB_PATH  # noqa: E402
+
+    con = sqlite3.connect(DB_PATH, isolation_level=None)
     con.row_factory = sqlite3.Row
     ids = {}
     for login, nome, admin in USUARIOS:
         ids[login] = con.execute(
             "INSERT INTO usuarios (login, nome, senha_hash, admin, criado_em) VALUES (?,?,?,?,?)",
-            (login, nome, generate_password_hash(args.senha), admin, m.agora())).lastrowid
+            (login, nome, generate_password_hash(args.senha), admin, agora())).lastrowid
 
     def cliente(login):
-        c = m.app.test_client()
+        c = flask_app.test_client()
         with c.session_transaction() as s:
             s["uid"], s["csrf"] = ids[login], "demo"
         return c

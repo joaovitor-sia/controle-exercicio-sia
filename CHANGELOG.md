@@ -9,6 +9,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Organização do código
+- O `app.py` (cerca de 1.500 linhas) foi dividido no pacote `controle/`: configuração, banco, regras do checklist, segurança, formatos e rotas por assunto. `passos.py` virou `controle/checklists.py`, e `backup.py`, `templates/` e `static/` foram para dentro do pacote.
+- O comportamento não mudou: as páginas geradas antes e depois são idênticas (conferido com dados de demonstração e numa cópia dos dados reais), e todos os testes passam.
+- O `app.py` continua na raiz, só como ponto de entrada; o `iniciar.bat` e a tarefa agendada não mudam.
+- **Ao atualizar o servidor:** depois do `git pull`, reinicie a tarefa agendada.
+
 ### Documentação
 - README de vitrine, com capturas de tela, tabela de guias e início rápido.
 - Guias separados em `docs/`: Instalação e configuração, Administração, e Desenvolvimento e GitHub.

@@ -3,7 +3,9 @@ import io
 import json
 import re
 
-import passos as P
+from controle import app as flask_app
+from controle import banco, regras
+from controle import checklists as P
 
 FECHAR = P.PASSO_FECHAR_EXERCICIO
 
@@ -78,7 +80,7 @@ def test_abas_e_fases_concluidas_ficam_verdes(ca, novo_controle, db):
 
 # ---------------------------------------------------------------- Água e Esgoto
 
-def test_municipio_sem_agua(ca, novo_controle, db, app_mod):
+def test_municipio_sem_agua(ca, novo_controle, db):
     pid = novo_controle()
     agua = db.execute("SELECT * FROM passos WHERE processo_id=? AND modulo='Água e Esgoto' ORDER BY ordem",
                       (pid,)).fetchall()
@@ -99,8 +101,8 @@ def test_municipio_sem_agua(ca, novo_controle, db, app_mod):
     assert db.execute("SELECT COUNT(*) FROM anexos WHERE passo_id=?", (agua[3]["id"],)).fetchone()[0] == 0
 
     fechar = db.execute("SELECT * FROM passos WHERE processo_id=? AND item=?", (pid, FECHAR)).fetchone()
-    with app_mod.app.test_request_context():
-        pend = app_mod.pendencias_fechamento(fechar)
+    with flask_app.test_request_context():
+        pend = regras.pendencias_fechamento(fechar)
     assert pend and not any("Água e Esgoto" in x for x in pend)
 
     ca.post(f"/processos/{pid}/sem-agua", data={"csrf": "t", "sem_agua": "0"})
@@ -141,15 +143,15 @@ def test_anotacao_com_html_e_escapada(cu, novo_controle, passo):
     assert "<script>alert(1)</script>" not in cu.get(f"/processos/{pid}").get_data(as_text=True)
 
 
-def test_migracao_da_anotacao_antiga(app_mod, tmp_path):
+def test_migracao_da_anotacao_antiga(tmp_path):
     import sqlite3
     con = sqlite3.connect(tmp_path / "antigo.db")
-    con.executescript(app_mod.SCHEMA)
+    con.executescript(banco.SCHEMA)
     con.execute("INSERT INTO processos (municipio_id, exercicio, criado_em) VALUES (1, 2020, '2020-01-01')")
     con.execute("INSERT INTO passos (processo_id, ordem, fase, item, anotacao) VALUES (1, 1, 'Abertura', 'x', ?)",
                 ("Anotação antiga: backup em D:\\bkp",))
-    app_mod.migrar_anotacoes(con)
-    app_mod.migrar_anotacoes(con)  # rodar de novo não duplica
+    banco.migrar_anotacoes(con)
+    banco.migrar_anotacoes(con)  # rodar de novo não duplica
     linhas = con.execute("SELECT texto FROM anotacoes").fetchall()
     assert len(linhas) == 1 and linhas[0][0].startswith("Anotação antiga")
     assert con.execute("SELECT anotacao FROM passos").fetchone()[0] is None
@@ -158,11 +160,11 @@ def test_migracao_da_anotacao_antiga(app_mod, tmp_path):
 
 # ---------------------------------------------------------------- modelo editável
 
-def test_blocos_de_edicao_escondidos_por_padrao(ca, novo_controle, app_mod, monkeypatch):
+def test_blocos_de_edicao_escondidos_por_padrao(ca, novo_controle, monkeypatch):
     pid = novo_controle(sistema="SIA 8")
     pag = ca.get(f"/processos/{pid}").get_data(as_text=True)
     assert "modelo-form" not in pag and "manual-form" not in pag
-    monkeypatch.setattr(app_mod, "EDITAR_PASSOS", True)
+    monkeypatch.setitem(flask_app.config, "EDITAR_PASSOS", True)
     pag = ca.get(f"/processos/{pid}").get_data(as_text=True)
     assert "modelo-form" in pag and "manual-form" in pag
 
@@ -212,14 +214,14 @@ def test_link_do_manual_por_sistema(ca, cu, novo_controle, passo, db):
     assert not db.execute("SELECT 1 FROM manuais WHERE item=?", (item,)).fetchone()
 
 
-def test_migracao_dos_links_de_manual(app_mod, tmp_path):
+def test_migracao_dos_links_de_manual(tmp_path):
     import sqlite3
     con = sqlite3.connect(tmp_path / "antigo.db")
     con.execute("CREATE TABLE usuarios (id INTEGER PRIMARY KEY)")
     con.execute("CREATE TABLE manuais (modulo TEXT, item TEXT, url TEXT, titulo TEXT, atualizado_por INTEGER, "
                 "atualizado_em TEXT, PRIMARY KEY (modulo, item))")
     con.execute("INSERT INTO manuais VALUES ('Geral', 'x', 'https://a', 't', NULL, '2026-01-01')")
-    app_mod.migrar_manuais(con)
-    app_mod.migrar_manuais(con)
+    banco.migrar_manuais(con)
+    banco.migrar_manuais(con)
     assert con.execute("SELECT sistema, url FROM manuais").fetchall() == [("SIA 7", "https://a")]
     con.close()

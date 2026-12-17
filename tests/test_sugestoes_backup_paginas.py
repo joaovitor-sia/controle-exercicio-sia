@@ -5,6 +5,9 @@ import sqlite3
 import zipfile
 from datetime import datetime, timedelta
 
+from controle import app as flask_app
+from controle import config
+
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 50
 JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 50
 
@@ -31,7 +34,7 @@ def test_sugestao_validacoes(cu, db):
     assert total(db) == n0
 
 
-def test_sugestao_fluxo_completo(ca, cu, anonimo, db, app_mod):
+def test_sugestao_fluxo_completo(ca, cu, anonimo, db):
     enviar(cu, "Filtro por responsável", "Seria bom filtrar.", [("tela.png", PNG), ("foto.jpg", JPG)])
     s = db.execute("SELECT * FROM sugestoes ORDER BY id DESC LIMIT 1").fetchone()
     ims = db.execute("SELECT * FROM sugestao_imagens WHERE sugestao_id=?", (s["id"],)).fetchall()
@@ -50,7 +53,7 @@ def test_sugestao_fluxo_completo(ca, cu, anonimo, db, app_mod):
 
     ca.post(f"/sugestoes/{s['id']}/excluir", data={"csrf": "t"})
     assert db.execute("SELECT COUNT(*) FROM sugestoes WHERE id=?", (s["id"],)).fetchone()[0] == 0
-    assert not os.path.exists(os.path.join(app_mod.SUGESTOES_DIR, str(s["id"])))
+    assert not os.path.exists(os.path.join(config.SUGESTOES_DIR, str(s["id"])))
 
 
 def test_sugestao_escapa_html(cu):
@@ -61,14 +64,14 @@ def test_sugestao_escapa_html(cu):
 
 # ---------------------------------------------------------------- backup
 
-def test_backup_gera_zip_completo_e_limpa_antigos(ca, cu, novo_controle, passo, app_mod, tmp_path):
+def test_backup_gera_zip_completo_e_limpa_antigos(ca, cu, novo_controle, passo, tmp_path):
     pid = novo_controle()
     ca.post(f"/passos/{passo(pid)['id']}/anexar", data={"csrf": "t", "observacao": "decreto",
             "arquivos": (io.BytesIO(b"%PDF conteudo"), "decreto.pdf")}, content_type="multipart/form-data")
     assert cu.get("/backup").status_code == 403
     assert ca.get("/backup").status_code == 200
 
-    caminho = app_mod.backup.fazer()
+    caminho = config.backup.fazer()
     with zipfile.ZipFile(caminho) as zf:
         nomes = zf.namelist()
         assert "dados/controle.db" in nomes and nomes.count("dados/controle.db") == 1
@@ -84,12 +87,12 @@ def test_backup_gera_zip_completo_e_limpa_antigos(ca, cu, novo_controle, passo, 
     assert ca.get(f"/backup/{nome}").status_code == 200
     assert ca.get("/backup/..%2Fdados%2Fcontrole.db").status_code == 404
 
-    destino = app_mod.backup.destino
+    destino = config.backup.destino
     for dias in (2, 5, 10):
         d = datetime.now() - timedelta(days=dias)
         open(os.path.join(destino, f"backup-controle-{d:%Y-%m-%d_%H%M%S}.zip"), "wb").close()
-    app_mod.backup.limpar()
-    datas = [dt for _, _, dt in app_mod.backup.listar()]
+    config.backup.limpar()
+    datas = [dt for _, _, dt in config.backup.listar()]
     assert all(dt > datetime.now() - timedelta(days=3, hours=1) for dt in datas), "só ficam até 3 dias"
 
 
@@ -106,8 +109,8 @@ def test_favicon_sem_login(anonimo):
     r.close()
 
 
-def test_post_sem_csrf_e_recusado(novo_controle, app_mod, db):
-    c = app_mod.app.test_client()
+def test_post_sem_csrf_e_recusado(novo_controle, db):
+    c = flask_app.test_client()
     with c.session_transaction() as s:
         s["uid"] = db.execute("SELECT id FROM usuarios WHERE login='ana'").fetchone()[0]
         s["csrf"] = "certo"

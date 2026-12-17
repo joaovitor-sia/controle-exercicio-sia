@@ -24,18 +24,20 @@ os.environ["CONTROLE_BACKUP_DIAS"] = "3"
 os.environ.pop("CONTROLE_EDITAR_PASSOS", None)
 sys.path.insert(0, RAIZ)
 
-import app as m  # noqa: E402
 from werkzeug.security import generate_password_hash  # noqa: E402
 
-m.app.config["TESTING"] = True
+from controle import app as flask_app  # noqa: E402
+from controle import banco, config  # noqa: E402
+
+flask_app.config["TESTING"] = True
 
 
 def _criar_usuarios():
-    con = sqlite3.connect(m.DB_PATH)
+    con = sqlite3.connect(config.DB_PATH)
     ids = {}
     for login, nome, admin in [("admin_teste", "Admin Teste", 1), ("ana", "Ana", 0), ("bruno", "Bruno", 0)]:
         cur = con.execute("INSERT INTO usuarios (login, nome, senha_hash, admin, criado_em) VALUES (?,?,?,?,?)",
-                          (login, nome, generate_password_hash("senha-teste-123"), admin, m.agora()))
+                          (login, nome, generate_password_hash("senha-teste-123"), admin, banco.agora()))
         ids[login] = cur.lastrowid
     con.commit()
     con.close()
@@ -51,23 +53,17 @@ def pytest_sessionfinish(session, exitstatus):
 
 # ---------------------------------------------------------------- fixtures
 
-@pytest.fixture(scope="session")
-def app_mod():
-    """O módulo do app (acesso a funções como pendencias_fechamento, backup, etc.)."""
-    return m
-
-
 @pytest.fixture
 def db():
     """Conexão direta ao banco de teste, para conferir o que o app gravou."""
-    con = sqlite3.connect(m.DB_PATH, isolation_level=None)
+    con = sqlite3.connect(config.DB_PATH, isolation_level=None)
     con.row_factory = sqlite3.Row
     yield con
     con.close()
 
 
 def cliente(uid):
-    c = m.app.test_client()
+    c = flask_app.test_client()
     with c.session_transaction() as s:
         s["uid"] = uid
         s["csrf"] = "t"
@@ -99,7 +95,7 @@ def cu2():
 
 @pytest.fixture
 def anonimo():
-    return m.app.test_client()
+    return flask_app.test_client()
 
 
 def nome_unico(prefixo="Mun"):

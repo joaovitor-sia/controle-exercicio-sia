@@ -1,7 +1,8 @@
 """Criação de controles, sistema SIA 7/SIA 8, tela inicial e troca de sistema."""
 import re
 
-import passos as P
+from controle import checklists as P
+from controle import formatos
 from conftest import nome_unico
 
 
@@ -110,7 +111,7 @@ def test_renomear_municipio(ca, cu, novo_controle, db):
     ca.post(f"/municipios/{mid}/renomear", data={"csrf": "t", "nome": nome_unico("Renomeado"), "pid": p1})
 
 
-def test_dados_do_controle_e_saldo(ca, novo_controle, app_mod, db):
+def test_dados_do_controle_e_saldo(ca, novo_controle, db):
     pid = novo_controle()
 
     def salvar(**campos):
@@ -122,10 +123,10 @@ def test_dados_do_controle_e_saldo(ca, novo_controle, app_mod, db):
 
     p = salvar(cliente="Willian (Tributos)", saldo_anterior="965.436,18", saldo_inicial="R$ 1.212.309,23")
     assert p["saldo_anterior"] == 965436.18 and p["saldo_inicial"] == 1212309.23
-    assert app_mod.diferenca_saldo(p) == 246873.05 and app_mod.saldo_pendente(p)
+    assert formatos.diferenca_saldo(p) == 246873.05 and formatos.saldo_pendente(p)
     assert "sem justificativa" in ca.get(f"/processos/{pid}").get_data(as_text=True)
     p = salvar(cliente="Willian (Tributos)", saldo_anterior="965.436,18", saldo_inicial="1.212.309,23",
                saldo_justificativa="Cliente excluiu dívidas")
-    assert not app_mod.saldo_pendente(p)
+    assert not formatos.saldo_pendente(p)
     assert salvar(saldo_anterior="abc")["saldo_anterior"] == 965436.18
     assert salvar(saldo_anterior="nan")["saldo_anterior"] == 965436.18

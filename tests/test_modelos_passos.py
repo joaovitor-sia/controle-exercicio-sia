@@ -1,7 +1,7 @@
-"""Regras dos checklists em passos.py (SIA 7 e SIA 8)."""
+"""Regras dos checklists em controle/checklists.py (SIA 7 e SIA 8)."""
 import pytest
 
-import passos as P
+from controle import checklists as P
 
 FASES = [f for f, _ in P.FASES]
 
@@ -42,6 +42,15 @@ def test_sia8_usa_caminhos_do_sia8():
     assert "2.1 Empresa" not in caminhos
     assert not any(p[3].startswith("Financeiro") for p in lista)
     assert any(p[3] == P.A_DEFINIR_8 for p in lista)
+
+
+def test_pasta_de_dados_padrao_continua_na_raiz_do_projeto():
+    """Sem CONTROLE_DADOS, os dados ficam em <projeto>/dados (onde sempre estiveram), e não dentro do pacote."""
+    import os
+    from controle import config
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    assert config.BASE_DIR == raiz
+    assert os.path.isfile(os.path.join(config.BASE_DIR, "iniciar.bat"))
 
 
 def test_quantidade_de_passos():
