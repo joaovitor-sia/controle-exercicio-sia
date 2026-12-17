@@ -61,6 +61,52 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python app.py
 ```
 
+## Versões e atualização pelo GitHub
+
+O código fica no repositório **privado** https://github.com/joaovitor-sia/controle-exercicio-sia (ramo `main`). Só quem foi convidado em *Settings → Collaborators* tem acesso.
+
+**O que não vai para o GitHub** (definido no `.gitignore`):
+- `dados\`: banco, anexos e chave secreta;
+- `backup_dados\` e `logs\`;
+- `.venv\`;
+- as pastas de documentação de referência "Abertura e Fechamento do Exercício SIA 7" e "Abertura do Exercício SIA 8".
+
+Por isso, atualizar o código **nunca mexe nos dados**.
+
+### Atualizar o servidor com a última versão
+No servidor, no PowerShell, dentro da pasta do site:
+```
+cd C:\Joao\DAWeb\controle-exercicio
+git pull
+```
+Depois **reinicie o app** (comando acima, como administrador) e peça um **Ctrl+F5** a cada pessoa.
+Se a versão nova trouxer pacotes novos no `requirements.txt`, antes de reiniciar rode:
+```
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+### Publicar uma alteração feita no servidor
+```
+git status
+git add -A
+git commit -m "Descreva o que mudou (ex.: corrige o caminho do passo 12 no SIA 8)"
+git push
+```
+Confira no `git status` se só aparecem arquivos de código e documentação. Dados nunca devem aparecer: se aparecerem, pare e verifique o `.gitignore`.
+
+### Login no GitHub
+O primeiro `git push` numa máquina pede o login do GitHub e depois fica salvo no Windows. Se a janela do navegador não concluir, use o login por código:
+```
+git -c credential.gitHubAuthModes=device -c credential.guiPrompt=false push
+```
+O terminal mostra um código de 8 letras. Digite esse código em https://github.com/login/device e autorize.
+
+### Instalar numa máquina nova a partir do GitHub
+```
+git clone https://github.com/joaovitor-sia/controle-exercicio-sia.git C:\ControleExercicio
+```
+Depois siga a **Instalação** acima, a partir do passo 3. O banco começa vazio: para levar os dados, copie a pasta `dados\` do servidor antigo, com o app parado, ou restaure um backup.
+
 ## Configurações (variáveis de ambiente, opcionais)
 
 | Variável | Padrão | Para que serve |
