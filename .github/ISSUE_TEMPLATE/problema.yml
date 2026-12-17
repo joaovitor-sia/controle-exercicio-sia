@@ -1,0 +1,39 @@
+name: Problema
+description: Algo no site não funciona como deveria
+title: "[Problema] "
+labels: ["problema"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por avisar! Não coloque senhas nem dados de contribuintes aqui.
+  - type: textarea
+    id: oque
+    attributes:
+      label: O que aconteceu?
+      placeholder: "Ex.: ao anexar o decreto no passo 1 de Bastos 2026 apareceu 'arquivo recusado'."
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: O que deveria acontecer?
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Como repetir o problema
+      placeholder: |
+        1. Abri o controle ...
+        2. Cliquei em ...
+  - type: dropdown
+    id: sistema
+    attributes:
+      label: Sistema do controle
+      options: ["SIA 7", "SIA 8", "Não se aplica"]
+  - type: textarea
+    id: telas
+    attributes:
+      label: Capturas de tela
+      description: Arraste as imagens para cá (cuidado com dados pessoais).

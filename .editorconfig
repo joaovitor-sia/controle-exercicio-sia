@@ -1,0 +1,24 @@
+# Padrão de formatação para qualquer editor (VS Code, PyCharm, Notepad++...): https://editorconfig.org
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{html,css,js,json,yml,yaml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+# Scripts do Windows: CRLF; os .ps1 com acentos precisam de UTF-8 com BOM no PowerShell 5.1
+[*.{bat,cmd}]
+end_of_line = crlf
+
+[*.ps1]
+end_of_line = crlf
+charset = utf-8-bom

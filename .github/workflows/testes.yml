@@ -1,0 +1,36 @@
+# Roda os testes automáticos a cada envio (push) e a cada Pull Request.
+# O resultado aparece como ✔ ou ✖ ao lado de cada versão no GitHub (aba "Actions").
+# Os testes usam um banco vazio e temporário: nenhum dado real é necessário nem enviado.
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    # Windows, como o servidor do site
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Instalar dependências
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Conferir o modelo dos passos (o app não sobe se as regras forem quebradas)
+        run: python -c "import passos"
+
+      - name: Rodar os testes
+        run: python -m pytest -q

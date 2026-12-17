@@ -1,0 +1,22 @@
+name: Sugestão
+description: Ideia de melhoria ou funcionalidade nova
+title: "[Sugestão] "
+labels: ["sugestão"]
+body:
+  - type: textarea
+    id: ideia
+    attributes:
+      label: Qual é a ideia?
+      placeholder: "Ex.: filtrar os controles pelo responsável."
+    validations:
+      required: true
+  - type: textarea
+    id: motivo
+    attributes:
+      label: Que problema ela resolve?
+      placeholder: "Ex.: hoje cada pessoa precisa procurar os seus controles na lista inteira."
+  - type: dropdown
+    id: prioridade
+    attributes:
+      label: Importância para o dia a dia
+      options: ["Alta", "Média", "Baixa"]

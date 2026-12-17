@@ -4,10 +4,11 @@
   Não apaga nada da pasta do app (dados, backups e logs continuam).
 
   Como usar (PowerShell como administrador):
-      powershell -ExecutionPolicy Bypass -File "C:\Joao\DAWeb\controle-exercicio\remover_servico.ps1"
+      powershell -ExecutionPolicy Bypass -File "C:\Joao\DAWeb\controle-exercicio\scripts\remover_servico.ps1"
 #>
 $ErrorActionPreference = 'Stop'
-$pasta = Split-Path -Parent $MyInvocation.MyCommand.Path
+# Este script fica em scripts\; a pasta do app é a de cima.
+$pasta = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $nome  = 'Controle do Exercicio (SIA 7)'
 
 $tarefa = Get-ScheduledTask -TaskName $nome -ErrorAction SilentlyContinue

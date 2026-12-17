@@ -4,12 +4,13 @@
   mesmo sem ninguém fazer login, e para ser reiniciado automaticamente se cair.
 
   Como usar: clique com o botão direito no PowerShell > "Executar como administrador" e rode
-      powershell -ExecutionPolicy Bypass -File "C:\Joao\DAWeb\controle-exercicio\instalar_servico.ps1"
+      powershell -ExecutionPolicy Bypass -File "C:\Joao\DAWeb\controle-exercicio\scripts\instalar_servico.ps1"
 
-  Para desfazer: remover_servico.ps1 (também como administrador).
+  Para desfazer: scripts\remover_servico.ps1 (também como administrador).
 #>
 $ErrorActionPreference = 'Stop'
-$pasta = Split-Path -Parent $MyInvocation.MyCommand.Path
+# Este script fica em scripts\; a pasta do app (iniciar.bat, .venv, logs) é a de cima.
+$pasta = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $bat   = Join-Path $pasta 'iniciar.bat'
 $logs  = Join-Path $pasta 'logs'
 $log   = Join-Path $logs 'servico.log'
@@ -48,7 +49,7 @@ $config = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoing
 $conta = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
 
 Register-ScheduledTask -TaskName $nome -Action $acao -Trigger $gatilho -Settings $config -Principal $conta `
-    -Description 'Controle do Exercício (SIA 7) na porta 8585. Instalado por instalar_servico.ps1.' -Force | Out-Null
+    -Description 'Controle do Exercício (SIA 7) na porta 8585. Instalado por scripts\instalar_servico.ps1.' -Force | Out-Null
 
 Start-ScheduledTask -TaskName $nome
 Write-Host "Tarefa '$nome' instalada e iniciada. Conferindo..." -ForegroundColor Green

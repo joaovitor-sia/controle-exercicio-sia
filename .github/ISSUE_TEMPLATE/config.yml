@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Manual do usuário
+    url: https://github.com/joaovitor-sia/controle-exercicio-sia/blob/main/docs/MANUAL_DO_USUARIO.md
+    about: Antes de abrir um pedido, veja se a dúvida já está respondida no manual.

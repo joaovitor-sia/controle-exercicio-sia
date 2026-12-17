@@ -1,0 +1,3 @@
+# Ferramentas só para desenvolvimento e testes (não são necessárias para rodar o site).
+-r requirements.txt
+pytest==8.4.2

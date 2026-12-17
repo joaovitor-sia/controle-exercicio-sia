@@ -1,24 +1,69 @@
 # Controle do Exercício – SIA 7 e SIA 8
 
-App web simples para a rede interna. Serve para acompanhar a **abertura e o fechamento do exercício** (incluindo a inscrição em Dívida Ativa) de cada município. Com ele dá para:
+[![Testes](https://github.com/joaovitor-sia/controle-exercicio-sia/actions/workflows/testes.yml/badge.svg)](https://github.com/joaovitor-sia/controle-exercicio-sia/actions/workflows/testes.yml)
+![Python](https://img.shields.io/badge/Python-3.10%2B-1f5fae)
+![Uso interno](https://img.shields.io/badge/uso-interno-6b7280)
 
-- ter um controle por **município + exercício** (ex.: Bastos 2026), com 45 passos separados em **abas por módulo**: Geral, Imobiliário, Mobiliário, Água e Esgoto e Diversos. Dentro de cada aba, os passos ficam nas seções **Pré-Abertura** (decreto e índice em mãos), **Abertura** e **Fechamento** (inscrição em Dívida Ativa, terminando sempre no livro, na aba Geral). Os passos seguem o guia do repositório Suporte-SIA e os checklists dos cards de Dívida Ativa 2025 no Trello;
-- marcar cada passo como feito e registrar automaticamente **quem fez e quando**;
-- **anexar relatórios** em cada passo (os que geram relatório vêm marcados com a etiqueta *relatório*);
-- escrever uma anotação por passo (ex.: onde o backup foi salvo, nº do ofício);
-- registrar os **dados do controle**: cliente/contato, exceções do exercício, erros encontrados e a **conferência do saldo da Dívida Ativa**. O app calcula a diferença entre o saldo anterior e o saldo inicial e pede justificativa quando os valores não batem;
-- ver o **histórico completo** de cada controle (o que foi marcado, desmarcado, anexado e excluído, por quem e quando), com opção de imprimir;
-- ter usuários com login e senha. Administradores cadastram a equipe;
-- receber **sugestões de melhoria** da equipe (menu Sugestões), com texto e imagens, que podem ser coladas com Ctrl+V. Administradores mudam a situação (Nova, Em análise, Planejada, Feita, Recusada) e respondem;
-- registrar **várias anotações por passo**, cada uma com autor e data. O campo fica em branco depois de salvar, e as anteriores não são substituídas. As anotações do formato antigo, uma por passo, são migradas sozinhas ao iniciar;
-- guardar o **link do manual** de cada passo. O administrador cadastra o link (http/https) uma vez e ele aparece no mesmo passo em todos os controles;
-- **renomear um município** (administrador), corrigindo o nome em todos os exercícios, com registro no histórico;
-- **recusar anexos perigosos**: programas, scripts, atalhos e páginas web (.exe, .bat, .ps1, .js, .html, .lnk etc.), inclusive programas disfarçados com outra extensão. Só PDF, imagens e TXT abrem dentro do navegador; os outros tipos são sempre baixados.
+Site da rede interna para acompanhar a **abertura e o fechamento do exercício** de cada município, incluindo a inscrição em Dívida Ativa. Cobre os sistemas **SIA 7 e SIA 8**: cada passo registra quem fez e quando, com anexos, anotações e histórico completo.
+
+> **Uso interno.** Este repositório é privado e não tem licença de uso aberta. O código pertence ao setor; não publique nem copie para fora da organização.
+
+📘 [Manual do usuário](docs/MANUAL_DO_USUARIO.md) · 🗒️ [Histórico de versões](CHANGELOG.md) · 🐞 [Abrir um pedido](../../issues/new/choose)
+
+## Funcionalidades
+
+**Controles e checklist**
+- Um controle por **município + exercício** (ex.: Bastos 2026), com o checklist do sistema escolhido: **SIA 7** (45 passos) ou **SIA 8** (44 passos).
+- Passos em **abas por módulo**: Geral, Imobiliário, Mobiliário, Água e Esgoto e Diversos. Dentro de cada aba, os passos ficam nas fases **Pré-Abertura**, **Abertura** e **Fechamento**, que termina sempre no livro da Dívida Ativa.
+- Cada passo marcado registra **quem fez e quando**. Desmarcar exige motivo, e passo de relatório sem anexo exige justificativa.
+- **Fechar o exercício anterior** pede confirmações e lista o que ainda está pendente.
+- **Município sem Água e Esgoto:** a aba é anulada e sai do progresso.
+- **Dados do controle:** cliente/contato, exceções, erros e **conferência do saldo da Dívida Ativa**, com cálculo da diferença e pedido de justificativa.
+
+**Tela inicial**
+- Situação de cada controle, sistema, andamento por fase e última movimentação.
+- Filtros instantâneos: município (sem precisar de acento), exercício, sistema e situação.
+- Colunas ordenáveis.
+- Criação de controle numa janela que avisa de controles já existentes e de nomes parecidos.
+
+**Anexos, anotações e histórico**
+- Anexos por passo, com barra de progresso, e download de todos em `.zip`, com índice.
+- **Várias anotações por passo**, cada uma com autor e data.
+- **Histórico completo** de cada controle, com opção de imprimir.
+- Bloqueio de **anexos perigosos** (programas, scripts, atalhos e páginas web), inclusive disfarçados com outra extensão.
+
+**Administração**
+- Usuários com login e senha, em dois perfis: usuário e administrador.
+- Renomear município, trocar o sistema de um controle ainda não iniciado e excluir controle.
+- Página de **Sugestões** da equipe, com imagens.
+- **Backup automático diário** e inicialização automática com o Windows.
+
+## Estrutura do projeto
+
+```
+controle-exercicio-sia/
+├── app.py                  o site (rotas, banco, segurança)
+├── passos.py               checklists do SIA 7 e do SIA 8
+├── backup.py               backup automático diário
+├── templates/  static/     páginas, CSS e ícone
+├── iniciar.bat             inicia o site (usado pela tarefa agendada)
+├── scripts/
+│   ├── instalar_servico.ps1    inicia sozinho com o Windows
+│   ├── remover_servico.ps1     desfaz a inicialização automática
+│   └── gerar_manual_pdf.py     gera o PDF do manual
+├── docs/                   manual do usuário (.md e .pdf)
+├── tests/                  testes automáticos (pytest)
+├── .github/                testes no GitHub Actions e modelos de pedidos
+├── requirements.txt        dependências (versões fixas)
+└── requirements-dev.txt    + ferramentas de teste
+```
+
+Ficam **só no servidor**, fora do Git: `dados\`, `backup_dados\`, `logs\`, `.venv\` e as pastas de documentação de referência do SIA 7 e do SIA 8.
 
 ## Instalação (Windows, num servidor ou micro da rede)
 
 1. Instale o **Python 3.10 ou mais novo** (python.org). Na instalação, marque **"Add python.exe to PATH"**.
-2. Copie esta pasta para o servidor, por exemplo `C:\ControleExercicio`.
+2. Baixe o projeto (veja [Instalar numa máquina nova](#instalar-numa-máquina-nova-a-partir-do-github)) ou copie esta pasta para o servidor, por exemplo `C:\ControleExercicio`.
 3. Dê dois cliques em **`iniciar.bat`**. Na primeira vez ele instala o necessário, o que leva cerca de 1 minuto.
 4. No próprio servidor, abra `http://localhost:8585`. Na primeira vez aparece a tela **Primeiro acesso**, onde você cria o administrador.
 5. Nos outros micros, acesse `http://IP-DO-SERVIDOR:8585`. Para descobrir o IP, rode `ipconfig` no servidor.
@@ -34,10 +79,10 @@ netsh advfirewall firewall add rule name="Controle Exercicio" dir=in action=allo
 1. Rode o `iniciar.bat` uma vez com dois cliques, para criar o ambiente Python. Depois **feche a janela**.
 2. Abra o **PowerShell como administrador** e rode:
    ```
-   powershell -ExecutionPolicy Bypass -File "C:\Joao\DAWeb\controle-exercicio\instalar_servico.ps1"
+   powershell -ExecutionPolicy Bypass -File "C:\Joao\DAWeb\controle-exercicio\scripts\instalar_servico.ps1"
    ```
 
-O script cria a tarefa **"Controle do Exercicio (SIA 7)"** no Agendador de Tarefas. Ela funciona assim:
+O script cria a tarefa **"Controle do Exercicio (SIA 7)"** no Agendador de Tarefas. O nome foi mantido para não exigir reinstalação. A tarefa funciona assim:
 - inicia o app 30 s depois de o computador ligar, **mesmo sem ninguém fazer login**;
 - roda com a conta de sistema do Windows, sem janela aberta;
 - se o app cair, é reiniciado a cada 1 minuto;
@@ -45,14 +90,14 @@ O script cria a tarefa **"Controle do Exercicio (SIA 7)"** no Agendador de Taref
 
 Para **parar ou desfazer**, rode, também como administrador:
 ```
-powershell -ExecutionPolicy Bypass -File "C:\Joao\DAWeb\controle-exercicio\remover_servico.ps1"
+powershell -ExecutionPolicy Bypass -File "C:\Joao\DAWeb\controle-exercicio\scripts\remover_servico.ps1"
 ```
 
 Para **reiniciar** o app depois de uma atualização do código, rode, como administrador:
 ```
 Stop-ScheduledTask "Controle do Exercicio (SIA 7)"; Start-ScheduledTask "Controle do Exercicio (SIA 7)"
 ```
-Se a porta continuar ocupada, rode o `remover_servico.ps1` e depois o `instalar_servico.ps1`.
+Se a porta continuar ocupada, rode o `scripts\remover_servico.ps1` e depois o `scripts\instalar_servico.ps1`.
 
 ### Linux (opcional)
 
@@ -63,15 +108,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 ## Versões e atualização pelo GitHub
 
-O código fica no repositório **privado** https://github.com/joaovitor-sia/controle-exercicio-sia (ramo `main`). Só quem foi convidado em *Settings → Collaborators* tem acesso.
+O código fica no repositório **privado** https://github.com/joaovitor-sia/controle-exercicio-sia (ramo `main`). Só quem foi convidado em *Settings → Collaborators* tem acesso. Como os dados nunca entram no Git, atualizar o código **não mexe nos dados**.
 
-**O que não vai para o GitHub** (definido no `.gitignore`):
-- `dados\`: banco, anexos e chave secreta;
-- `backup_dados\` e `logs\`;
-- `.venv\`;
-- as pastas de documentação de referência "Abertura e Fechamento do Exercício SIA 7" e "Abertura do Exercício SIA 8".
-
-Por isso, atualizar o código **nunca mexe nos dados**.
+Cada versão publicada recebe uma **tag** (`v1.0.0`, `v1.1.0`…) e fica descrita no [CHANGELOG](CHANGELOG.md) e em *Releases* no GitHub.
 
 ### Atualizar o servidor com a última versão
 No servidor, no PowerShell, dentro da pasta do site:
@@ -84,14 +123,18 @@ Se a versão nova trouxer pacotes novos no `requirements.txt`, antes de reinicia
 ```
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
+Para voltar a uma versão anterior: `git checkout v1.0.0`. Para voltar à mais recente: `git checkout main`. Depois de cada troca, reinicie o app.
 
 ### Publicar uma alteração feita no servidor
-```
-git status
-git add -A
-git commit -m "Descreva o que mudou (ex.: corrige o caminho do passo 12 no SIA 8)"
-git push
-```
+1. Rode os testes (veja abaixo). Todos precisam passar.
+2. Registre a mudança no `CHANGELOG.md`, na seção **Não lançado**.
+3. Publique:
+   ```
+   git status
+   git add -A
+   git commit -m "Descreva o que mudou (ex.: corrige o caminho do passo 12 no SIA 8)"
+   git push
+   ```
 Confira no `git status` se só aparecem arquivos de código e documentação. Dados nunca devem aparecer: se aparecerem, pare e verifique o `.gitignore`.
 
 ### Login no GitHub
@@ -107,6 +150,22 @@ git clone https://github.com/joaovitor-sia/controle-exercicio-sia.git C:\Control
 ```
 Depois siga a **Instalação** acima, a partir do passo 3. O banco começa vazio: para levar os dados, copie a pasta `dados\` do servidor antigo, com o app parado, ou restaure um backup.
 
+## Testes automáticos
+
+Os testes ficam em `tests/` e usam um **banco vazio e temporário**, criado e apagado a cada execução. Eles nunca tocam a pasta `dados\` real. Para rodar no servidor:
+```
+.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.venv\Scripts\python.exe -m pytest
+```
+O primeiro comando só é necessário uma vez. A cada envio ao GitHub, os mesmos testes rodam sozinhos no **GitHub Actions**: o resultado aparece como ✔ ou ✖ ao lado da versão e no selo do topo deste README.
+
+## Manual do usuário
+
+O manual fica em [`docs/MANUAL_DO_USUARIO.md`](docs/MANUAL_DO_USUARIO.md). Depois de editá-lo, gere o PDF de novo, que fica em `docs/`:
+```
+.venv\Scripts\python.exe scripts\gerar_manual_pdf.py
+```
+
 ## Configurações (variáveis de ambiente, opcionais)
 
 | Variável | Padrão | Para que serve |
@@ -116,6 +175,7 @@ Depois siga a **Instalação** acima, a partir do passo 3. O banco começa vazio
 | `CONTROLE_TAMANHO_MAX_MB` | 100 | Tamanho máximo por envio de anexos |
 | `CONTROLE_BACKUP` | pasta `backups` ao lado do app | Onde ficam os backups automáticos (de preferência outro disco ou pasta de rede) |
 | `CONTROLE_BACKUP_DIAS` | 30 | Quantos dias de backup guardar |
+| `CONTROLE_EDITAR_PASSOS` | 0 | `1` mostra aos administradores a edição do caminho/orientação e do link do manual dos passos |
 
 ## Onde ficam os dados e o backup
 
@@ -149,7 +209,7 @@ O administrador também pode **trocar o sistema** de um controle ainda não inic
 
 Os links de manual (📘) também são separados por sistema: um link cadastrado num controle do SIA 8 aparece só nos controles do SIA 8.
 
-Regras conferidas ao iniciar o app (ele não sobe se forem quebradas):
+Regras conferidas ao iniciar o app (ele não sobe se forem quebradas) e também pelos testes:
 - os passos ficam agrupados na ordem das fases: Pré-Abertura, Abertura, Fechamento;
 - o módulo de cada passo é um destes: Geral, Imobiliário, Mobiliário, Água e Esgoto, Diversos;
 - o último passo do Fechamento é sempre o livro da Dívida Ativa.
