@@ -9,6 +9,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Corrigido
+- Testes no GitHub Actions: o workflow ainda importava o antigo `passos.py` e falhava antes de rodar os testes. As regras dos checklists continuam conferidas pelos próprios testes.
+
 ## [1.1.0] - 2026-12-17
 
 Organização do projeto e da documentação. Nada muda para quem usa o site.
